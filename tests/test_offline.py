@@ -1,0 +1,54 @@
+"""Chung minh phan thu vien khong can mang.
+
+Ke hoach yeu cau "rut mang roi chay lai list va find". Chan thang socket con
+chac chan hon rut day: bat ky no luc mo ket noi nao cung no ngay lap tuc.
+"""
+
+import socket
+
+import pytest
+
+from musicplayer.cli import command_find, command_list
+from musicplayer.library import Library, NewTrack
+from musicplayer.paths import resolve_paths
+
+
+@pytest.fixture
+def library(tmp_path):
+    (tmp_path / "data").mkdir()
+    lib = Library(resolve_paths(tmp_path))
+    lib.add(
+        NewTrack(
+            video_id="FN7ALfpGxiI",
+            title="Nơi này có anh",
+            artist="Sơn Tùng M-TP",
+            duration_sec=278,
+            file_path="Sơn Tùng M-TP/Nơi này có anh [FN7ALfpGxiI].m4a",
+            cover_path="FN7ALfpGxiI.webp",
+            source="search",
+        )
+    )
+    return lib
+
+
+@pytest.fixture
+def khong_co_mang(monkeypatch):
+    def chan(*args, **kwargs):
+        raise OSError("Mang da bi chan trong test nay")
+
+    monkeypatch.setattr(socket, "socket", chan)
+    monkeypatch.setattr(socket, "create_connection", chan)
+
+
+def test_list_chay_duoc_khi_mat_mang(library, khong_co_mang, capsys):
+    assert command_list(library) == 0
+    assert "Nơi này có anh" in capsys.readouterr().out
+
+
+def test_find_khong_dau_chay_duoc_khi_mat_mang(library, khong_co_mang, capsys):
+    assert command_find(library, "noi nay") == 0
+    assert "Sơn Tùng M-TP" in capsys.readouterr().out
+
+
+def test_find_bao_1_khi_khong_khop(library, khong_co_mang):
+    assert command_find(library, "bai khong ton tai") == 1
