@@ -1,0 +1,16 @@
+# Moi truong ao
+.venv/
+__pycache__/
+*.py[cod]
+
+# Du lieu chay that - khong bao gio commit
+data/
+music/
+ffmpeg/
+tmp_check/
+
+# Goi tai lieu trung lap
+files.zip
+
+# pytest
+.pytest_cache/
