@@ -1,0 +1,23 @@
+import json
+
+from musicplayer.paths import AppPaths
+
+DEFAULTS = {
+    "youtube_api_key": "",
+    "filter_search_results": True,
+    "player_clients": ["default", "web_safari", "tv", "web_embedded"],
+    # yt-dlp da bo ho tro trich xuat YouTube khi khong co JS runtime, va mac dinh
+    # chi bat deno. De o day de doi duoc ma khong phai build lai, giong player_clients.
+    "js_runtimes": ["node", "deno", "bun"],
+}
+
+
+def load_config(paths: AppPaths) -> dict:
+    config = dict(DEFAULTS)
+    if paths.config_path.exists():
+        config.update(json.loads(paths.config_path.read_text(encoding="utf-8")))
+    else:
+        paths.config_path.write_text(
+            json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+    return config
