@@ -147,3 +147,39 @@ chup anh that thi dung nen tang binh thuong.
 **Chua kiem chung duoc bang may:** co nghe thay tieng khi bam dup mot bai
 khong, keo thanh tua co muot khong, va tim/tai tu giao dien co that su khong
 lam do cua so khong. Ba thu nay can nguoi ngoi truoc may.
+
+---
+
+## Ke hoach 2b-2 chay thu dau cuoi
+
+Ngay: 2026-09-13. 211 test dat.
+
+Kiem chung tren thu vien that, chay that roi don sach:
+
+| Viec | Ket qua |
+|---|---|
+| setQuitOnLastWindowClosed(False) | dat duoc |
+| Icon khay hien | co, kem ho tro thong bao bong bong |
+| Tooltip theo bai dang phat | dung |
+| Bam X thi an cua so | an, khong thoat |
+| Hinh hoc luu va khoi phuc | dung 900x600 |
+| Bai dang nghe con nguyen sau khi bam X | con |
+| RegisterHotKey ca ba phim media | dang ky duoc het |
+| Go dang ky sau khi xong | sach, phim tra ve cho app khac |
+
+### Mot quan sat ve do tre trang thai
+
+QMediaPlayer doi trang thai bat dong bo: goi play() xong thi trang thai chua
+chuyen sang "playing" ngay. Trong phep thu chay bang script, nhan nut trong
+menu khay van con la "Phat" ngay sau khi bat dau phat, roi moi doi thanh
+"Dung" vai mili giay sau.
+
+Khong phai loi, va nguoi that khong gap vi khong ai bam nhanh den vay. Ghi
+lai de sau nay ai doc log khoi thac mac.
+
+### Chua kiem chung duoc bang may
+
+Viec WM_HOTKEY co that su toi noi khi BAM PHIM THAT tren ban phim. Da chung
+minh duoc RegisterHotKey dang ky thanh cong, Qt bom su kien native vao bo
+loc, va kich_hoat() phat dung tin hieu - nhung mat xich cuoi can mot ngon tay
+that. Khong co cach nao gia lap trung thuc chuyen do.
