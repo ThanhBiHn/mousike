@@ -122,8 +122,8 @@ def test_mo_muc_dang_tai_khong_cham_mang(library, khong_co_mang, qtbot):
     bang = DownloadPanel()
     qtbot.addWidget(bang)
     bang.dat_muc(kho.tat_ca())
-    assert bang.danh_sach.count() == 1
-    assert "Bai mot" in bang.danh_sach.item(0).text()
+    assert bang._model.rowCount() == 1
+    assert "Bai mot" in bang.chu_cho_hang(0)
     kho.dong()
 
 
