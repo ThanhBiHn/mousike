@@ -79,6 +79,24 @@ def test_bat_duoc_thieu_thanh_phan(script, tmp_path, monkeypatch, thieu):
     assert thieu in str(loi.value)
 
 
+def test_iss_tro_toi_file_ngon_ngu_co_that():
+    iss = (GOC / "installer" / "mousike.iss").read_text(encoding="utf-8-sig")
+    assert 'MessagesFile: "Vietnamese.isl"' in iss
+    assert (GOC / "installer" / "Vietnamese.isl").is_file()
+
+
+def test_ma_trang_cua_file_ngon_ngu_la_0():
+    """LanguageCodePage phai la 0, khong phai 1258.
+
+    Ban tai ve tu jrsoftware de 1258. File thi ma UTF-8, ma 1258 bao Inno doc
+    no nhu cp1258 - toan bo chu tieng Viet trong trinh cai ra rac. Loi nay chi
+    lo khi mo trinh cai bang mat, khong loi bien dich nao bao ca.
+    """
+    isl = (GOC / "installer" / "Vietnamese.isl").read_text(encoding="utf-8")
+    assert "LanguageCodePage=0" in isl
+    assert "LanguageCodePage=1258" not in isl
+
+
 def test_danh_sach_loai_khop_voi_file_iss(script):
     """File .iss phai canh bao dung nhung thu muc ma script that su loai bo.
 

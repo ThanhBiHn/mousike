@@ -23,7 +23,17 @@ Ba đường. Chọn theo việc bạn định làm gì trên máy đó.
 ```
 
 Ra `dist\MousikeSetup.exe`, khoảng 140 MB. Cần `dist\Mousike` đã có sẵn — chạy
-`scripts/build.py` trước nếu chưa.
+`scripts/build.py` trước nếu chưa. Trình cài đặt hiện **tiếng Việt**
+(`installer/Vietnamese.isl`).
+
+Gửi qua Zalo hay Messenger thì nén lại, vì các ứng dụng chat hay chặn file `.exe`:
+
+```bash
+Compress-Archive -Path D:\Claude\projects\mousike\dist\MousikeSetup.exe -DestinationPath D:\Claude\projects\mousike\dist\Mousike-1.0.0.zip -CompressionLevel Fastest
+```
+
+Zip **không làm file nhỏ đi** — Inno đã nén LZMA2 rồi, nén lại chỉ thừa. Nó chỉ để
+lọt qua bộ lọc `.exe`.
 
 Script **loại `data\` và `music\`** ra khỏi file cài rồi mới nén, và kiểm lại một
 lần nữa trước khi gọi trình đóng gói. Bỏ sót thì khoá YouTube API và token của tiện
