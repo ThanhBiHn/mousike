@@ -21,6 +21,16 @@ CREATE TABLE IF NOT EXISTS tracks (
     added_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_title_norm ON tracks(title_norm);
+
+CREATE TABLE IF NOT EXISTS app_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    current_track_id INTEGER,
+    position_ms INTEGER NOT NULL DEFAULT 0,
+    volume INTEGER NOT NULL DEFAULT 70,
+    repeat_mode TEXT NOT NULL DEFAULT 'off',
+    shuffle INTEGER NOT NULL DEFAULT 0,
+    window_geometry TEXT
+);
 """
 
 
@@ -39,6 +49,16 @@ class NewTrack:
 class Track(NewTrack):
     id: int
     added_at: str
+
+
+@dataclass
+class AppState:
+    current_track_id: int | None = None
+    position_ms: int = 0
+    volume: int = 70
+    repeat_mode: str = "off"
+    shuffle: bool = False
+    window_geometry: str | None = None
 
 
 class Library:
@@ -120,4 +140,51 @@ class Library:
         if delete_file:
             Path(self.paths.music_dir / row["file_path"]).unlink(missing_ok=True)
         self._conn.execute("DELETE FROM tracks WHERE id = ?", (track_id,))
+        self._conn.commit()
+
+    def track_by_id(self, track_id: int | None) -> Track | None:
+        if track_id is None:
+            return None
+        row = self._conn.execute(
+            "SELECT * FROM tracks WHERE id = ?", (track_id,)
+        ).fetchone()
+        return self._to_track(row) if row else None
+
+    def load_state(self) -> AppState:
+        row = self._conn.execute("SELECT * FROM app_state WHERE id = 1").fetchone()
+        if row is None:
+            return AppState()
+        return AppState(
+            current_track_id=row["current_track_id"],
+            position_ms=row["position_ms"],
+            volume=row["volume"],
+            repeat_mode=row["repeat_mode"],
+            shuffle=bool(row["shuffle"]),
+            window_geometry=row["window_geometry"],
+        )
+
+    def save_state(self, state: AppState) -> None:
+        # ON CONFLICT DO UPDATE giu bang luon chi co mot dong ma khong phai
+        # kiem tra truoc xem da co dong nao chua.
+        self._conn.execute(
+            """INSERT INTO app_state
+               (id, current_track_id, position_ms, volume, repeat_mode,
+                shuffle, window_geometry)
+               VALUES (1, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 current_track_id = excluded.current_track_id,
+                 position_ms = excluded.position_ms,
+                 volume = excluded.volume,
+                 repeat_mode = excluded.repeat_mode,
+                 shuffle = excluded.shuffle,
+                 window_geometry = excluded.window_geometry""",
+            (
+                state.current_track_id,
+                state.position_ms,
+                state.volume,
+                state.repeat_mode,
+                int(state.shuffle),
+                state.window_geometry,
+            ),
+        )
         self._conn.commit()
