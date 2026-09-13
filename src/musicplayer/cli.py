@@ -21,6 +21,36 @@ def format_result_line(index: int, result: SearchResult) -> str:
     )
 
 
+def _mm_ss(ms: int) -> str:
+    tong_giay = max(0, ms) // 1000
+    return f"{tong_giay // 60}:{tong_giay % 60:02d}"
+
+
+def format_status_line(playback) -> str:
+    track = playback.queue.current
+    if track is None:
+        return "Hang doi trong."
+
+    nhan_trang_thai = {
+        "playing": "dang phat",
+        "paused": "tam dung",
+        "stopped": "da dung",
+    }.get(playback.player.state, playback.player.state)
+
+    che_do = []
+    if playback.queue.shuffle:
+        che_do.append("ngau nhien")
+    if str(playback.queue.repeat) != "off":
+        che_do.append(f"lap {playback.queue.repeat}")
+    duoi = f" [{', '.join(che_do)}]" if che_do else ""
+
+    return (
+        f"{track.artist} - {track.title} | "
+        f"{_mm_ss(playback.player.position_ms)}/{_mm_ss(playback.player.duration_ms)} | "
+        f"{nhan_trang_thai} | am luong {playback.volume}{duoi}"
+    )
+
+
 def command_add(source: YouTubeSource, library: Library, config: dict, query: str) -> int:
     results = filter_results(source.search(query), config["filter_search_results"])
     if not results:
@@ -88,6 +118,82 @@ def command_find(library: Library, query: str) -> int:
     return 0
 
 
+def command_play(library: Library, query: str | None) -> int:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from musicplayer.keyboard import doc_phim
+    from musicplayer.playback import Playback
+    from musicplayer.player import Player
+    from musicplayer.queue import Queue, RepeatMode
+
+    tracks = library.search(query) if query else library.all_tracks()
+    if not tracks:
+        print("Khong co bai nao de phat.")
+        return 1
+
+    app = QApplication.instance() or QApplication([])
+    playback = Playback(library, Player(), Queue(tracks))
+    playback.restore_state()
+
+    print(
+        "cach=dung/tiep  n=bai sau  p=bai truoc  "
+        "s=ngau nhien  r=lap  +/-=am luong  q=thoat"
+    )
+    playback.play_current()
+
+    vong_lap_lap = [RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE]
+
+    def xu_ly_phim():
+        phim = doc_phim()
+        if phim is None:
+            return
+        if phim == "q":
+            playback.save_state()
+            print()
+            app.quit()
+        elif phim == " ":
+            playback.toggle_pause()
+        elif phim == "n":
+            playback.next()
+        elif phim == "p":
+            playback.previous()
+        elif phim == "s":
+            playback.set_shuffle(not playback.queue.shuffle)
+        elif phim == "r":
+            ke_tiep = vong_lap_lap[
+                (vong_lap_lap.index(playback.queue.repeat) + 1) % len(vong_lap_lap)
+            ]
+            playback.set_repeat(ke_tiep)
+        elif phim in "+=":
+            playback.set_volume(playback.volume + 10)
+        elif phim in "-_":
+            playback.set_volume(playback.volume - 10)
+
+    def ve_man_hinh():
+        dong = format_status_line(playback)
+        print("\r" + dong.ljust(100)[:100], end="", flush=True)
+
+    # Doc phim bang QTimer ngay trong vong lap su kien Qt. Khong dung luong
+    # rieng, khong them phu thuoc. Goi input() hay cach doc phim chan se lam
+    # QMediaPlayer dung hinh vi no can vong lap su kien de chay.
+    dong_ho_phim = QTimer()
+    dong_ho_phim.timeout.connect(xu_ly_phim)
+    dong_ho_phim.start(50)
+
+    dong_ho_man_hinh = QTimer()
+    dong_ho_man_hinh.timeout.connect(ve_man_hinh)
+    dong_ho_man_hinh.start(500)
+
+    dong_ho_luu = QTimer()
+    dong_ho_luu.timeout.connect(playback.save_state)
+    dong_ho_luu.start(playback.save_interval_sec * 1000)
+
+    app.exec()
+    playback.save_state()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Console Windows mac dinh la cp1252, in tieng Viet se no UnicodeEncodeError.
     for stream in (sys.stdout, sys.stderr):
@@ -101,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="Liet ke thu vien")
     find_parser = sub.add_parser("find", help="Tim trong thu vien")
     find_parser.add_argument("query", nargs="+")
+    play_parser = sub.add_parser("play", help="Phat nhac")
+    play_parser.add_argument("query", nargs="*")
 
     args = parser.parse_args(argv)
     paths = resolve_paths(Path("."))
@@ -111,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_list(library)
     if args.command == "find":
         return command_find(library, " ".join(args.query))
+    if args.command == "play":
+        return command_play(library, " ".join(args.query) or None)
 
     if not config["youtube_api_key"]:
         print(f"Chua co khoa API. Dien vao {paths.config_path}")
