@@ -54,6 +54,7 @@ class TrayIcon(QSystemTrayIcon):
     yeu_cau_bai_truoc = Signal()
     yeu_cau_hien_cua_so = Signal()
     yeu_cau_thoat = Signal()
+    yeu_cau_sao_chep_token = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -65,6 +66,7 @@ class TrayIcon(QSystemTrayIcon):
         self.hanh_dong_truoc = QAction("Bài trước", menu)
         self.hanh_dong_sau = QAction("Bài sau", menu)
         self.hanh_dong_hien = QAction("Hiện cửa sổ", menu)
+        self.hanh_dong_token = QAction("Sao chép token cho extension", menu)
         self.hanh_dong_thoat = QAction("Thoát", menu)
 
         menu.addAction(self.hanh_dong_phat)
@@ -72,6 +74,8 @@ class TrayIcon(QSystemTrayIcon):
         menu.addAction(self.hanh_dong_sau)
         menu.addSeparator()
         menu.addAction(self.hanh_dong_hien)
+        menu.addAction(self.hanh_dong_token)
+        menu.addSeparator()
         menu.addAction(self.hanh_dong_thoat)
         self.setContextMenu(menu)
         self._menu = menu
@@ -81,6 +85,7 @@ class TrayIcon(QSystemTrayIcon):
         self.hanh_dong_sau.triggered.connect(self.yeu_cau_bai_sau)
         self.hanh_dong_hien.triggered.connect(self.yeu_cau_hien_cua_so)
         self.hanh_dong_thoat.triggered.connect(self.yeu_cau_thoat)
+        self.hanh_dong_token.triggered.connect(self.yeu_cau_sao_chep_token)
         self.activated.connect(self._on_bam_icon)
 
     def _on_bam_icon(self, ly_do) -> None:

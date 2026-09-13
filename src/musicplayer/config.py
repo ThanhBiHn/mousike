@@ -1,4 +1,5 @@
 import json
+import secrets
 
 from musicplayer.paths import AppPaths
 
@@ -14,6 +15,10 @@ DEFAULTS = {
     # roi mo lai app la tra phim ve cho cac app khac.
     "global_media_keys": True,
     "da_bao_thu_gon_khay": False,
+    # Token cho LocalServer. Sinh lan dau chay, lay qua muc khay "Sao chep token".
+    "server_token": "",
+    "local_server_enabled": True,
+    "clipboard_watch_enabled": True,
 }
 
 
@@ -32,3 +37,19 @@ def save_config(paths: AppPaths, config: dict) -> None:
     paths.config_path.write_text(
         json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+
+def lay_token(paths: AppPaths) -> str:
+    """Tra ve token cua LocalServer, sinh lan dau neu chua co.
+
+    Token la cua that de chi extension cua nguoi dung moi day duoc bai vao
+    hang doi: moi trang web trong trinh duyet deu goi duoc localhost, nen
+    kiem Origin mot minh la khong du.
+    """
+    config = load_config(paths)
+    token = config.get("server_token") or ""
+    if not token:
+        token = secrets.token_urlsafe(32)
+        config["server_token"] = token
+        save_config(paths, config)
+    return token

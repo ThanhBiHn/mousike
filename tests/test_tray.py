@@ -67,9 +67,9 @@ def test_nhan_nut_phat_doi_theo_trang_thai(khay):
     assert khay.hanh_dong_phat.text() != dang_phat
 
 
-def test_menu_co_du_nam_muc(khay):
+def test_menu_co_du_sau_muc(khay):
     nhan = [h.text() for h in khay.contextMenu().actions() if h.text()]
-    assert len(nhan) == 5
+    assert len(nhan) == 6
 
 
 def test_bam_phat_trong_menu_phat_tin_hieu(khay, qtbot):
