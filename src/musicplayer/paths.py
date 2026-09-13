@@ -101,3 +101,22 @@ def resolve_paths(base: Path) -> AppPaths:
     for folder in (paths.data_dir, paths.music_dir, paths.covers_dir, paths.log_path.parent):
         folder.mkdir(parents=True, exist_ok=True)
     return paths
+
+
+def ap_dung_music_dir(paths: AppPaths, duong: str) -> AppPaths:
+    """Cho config de len music_dir mac dinh.
+
+    KHONG import config.py o day: config.py da import file nay, them chieu
+    nguoc lai la vong import. Nguoi goi tu doc config roi truyen chuoi vao.
+
+    Chuoi rong nghia la dung mac dinh. Duong dan rac thi giu nguyen - mot dong
+    config hong khong bao gio duoc lam app khong mo duoc.
+    """
+    if not duong:
+        return paths
+    try:
+        moi = Path(duong)
+        moi.mkdir(parents=True, exist_ok=True)
+    except (OSError, ValueError):
+        return paths
+    return AppPaths(data_dir=paths.data_dir, music_dir=moi)

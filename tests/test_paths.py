@@ -77,3 +77,50 @@ def test_tao_thu_muc_con_khi_thieu(tmp_path):
     paths = resolve_paths(tmp_path)
     assert paths.covers_dir.exists()
     assert paths.music_dir.exists()
+
+
+def test_chuoi_rong_thi_giu_nguyen(tmp_path):
+    from musicplayer.paths import ap_dung_music_dir
+
+    (tmp_path / "data").mkdir()
+    goc = resolve_paths(tmp_path)
+    assert ap_dung_music_dir(goc, "") == goc
+
+
+def test_duong_dan_that_thi_doi_music_dir(tmp_path):
+    from musicplayer.paths import ap_dung_music_dir
+
+    (tmp_path / "data").mkdir()
+    moi = tmp_path / "nhac-cho-khac"
+    moi.mkdir()
+    goc = resolve_paths(tmp_path)
+    ra = ap_dung_music_dir(goc, str(moi))
+    assert ra.music_dir == moi
+    assert ra.data_dir == goc.data_dir
+
+
+def test_duong_dan_khong_ton_tai_thi_van_dung(tmp_path):
+    """Nguoi dung chon thu muc roi xoa no ben ngoai app. Tao lai chu khong im
+    lang quay ve mac dinh - quay ve mac dinh thi thu vien trong nhu mat."""
+    from musicplayer.paths import ap_dung_music_dir
+
+    (tmp_path / "data").mkdir()
+    moi = tmp_path / "chua-co"
+    ra = ap_dung_music_dir(resolve_paths(tmp_path), str(moi))
+    assert ra.music_dir == moi
+    assert moi.exists()
+
+
+def test_duong_dan_rac_thi_giu_nguyen(tmp_path):
+    """Mot dong config hong khong bao gio duoc lam app khong mo duoc."""
+    from musicplayer.paths import ap_dung_music_dir
+
+    (tmp_path / "data").mkdir()
+    goc = resolve_paths(tmp_path)
+    assert ap_dung_music_dir(goc, "\x00khong-hop-le") == goc
+
+
+def test_music_dir_co_trong_defaults():
+    from musicplayer.config import DEFAULTS
+
+    assert DEFAULTS["music_dir"] == ""

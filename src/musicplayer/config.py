@@ -10,6 +10,9 @@ DEFAULTS = {
     # yt-dlp da bo ho tro trich xuat YouTube khi khong co JS runtime, va mac dinh
     # chi bat deno. De o day de doi duoc ma khong phai build lai, giong player_clients.
     "js_runtimes": ["node", "deno", "bun"],
+    # Rong nghia la dung mac dinh: <goc>/music khi portable, %APPDATA%/Mousike/
+    # music khi cai dat. Doi duoc o man hinh Cai dat.
+    "music_dir": "",
     # RegisterHotKey chiem phim media doc quyen toan may: khi app nay chay,
     # bam play/pause se khong toi duoc Spotify hay trinh duyet nua. Dat false
     # roi mo lai app la tra phim ve cho cac app khac.

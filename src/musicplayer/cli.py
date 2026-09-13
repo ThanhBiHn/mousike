@@ -5,7 +5,13 @@ import threading
 
 from musicplayer.config import load_config
 from musicplayer.library import Library, NewTrack
-from musicplayer.paths import duong_deno, duong_ffmpeg, resolve_paths, thu_muc_app
+from musicplayer.paths import (
+    ap_dung_music_dir,
+    duong_deno,
+    duong_ffmpeg,
+    resolve_paths,
+    thu_muc_app,
+)
 from musicplayer.youtube_source import (
     DownloadFailed,
     SearchResult,
@@ -417,6 +423,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     paths = resolve_paths(thu_muc_app())
     config = load_config(paths)
+    # Phai ap dung TRUOC khi dung Library: library.paths la nguon duy nhat giu
+    # music_dir luc chay, moi cho khac deu doc lai tu do.
+    paths = ap_dung_music_dir(paths, config.get("music_dir", ""))
     library = Library(paths)
 
     if args.command == "list":
