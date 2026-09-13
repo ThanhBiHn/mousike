@@ -32,7 +32,7 @@ def test_phan_loai_loi(message, expected):
 def test_thu_lan_luot_cac_client(tmp_path, monkeypatch):
     goi = []
 
-    def fake_try(self, video_id, client, music_dir, covers_dir):
+    def fake_try(self, video_id, client, music_dir, covers_dir, progress_hooks=None):
         goi.append(client)
         if client != "tv":
             raise DownloadFailed(video_id, "format_unavailable", "khong co dinh dang")
@@ -47,7 +47,7 @@ def test_thu_lan_luot_cac_client(tmp_path, monkeypatch):
 
 
 def test_bao_loi_khi_moi_client_deu_that_bai(tmp_path, monkeypatch):
-    def fake_try(self, video_id, client, music_dir, covers_dir):
+    def fake_try(self, video_id, client, music_dir, covers_dir, progress_hooks=None):
         raise DownloadFailed(video_id, "bot_check", "bi chan")
 
     monkeypatch.setattr(YouTubeSource, "_try_download", fake_try)

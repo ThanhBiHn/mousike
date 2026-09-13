@@ -84,6 +84,7 @@ def build_ydl_opts(
     outtmpl: Path,
     ffmpeg_dir: Path,
     js_runtimes: list[str] | None = None,
+    progress_hooks: list | None = None,
 ) -> dict:
     # yt-dlp nhan js_runtimes la dict {ten: {cau hinh}}, khong phai list nhu co CLI.
     # Bat ca ba, yt-dlp tu dung cai nao tim thay tren may.
@@ -93,6 +94,7 @@ def build_ydl_opts(
         "outtmpl": str(outtmpl),
         "ffmpeg_location": str(ffmpeg_dir),
         "js_runtimes": runtimes,
+        "progress_hooks": list(progress_hooks or []),
         "writethumbnail": True,
         "quiet": True,
         "no_warnings": True,
@@ -142,13 +144,22 @@ class YouTubeSource:
         return results
 
     def _try_download(
-        self, video_id: str, client: str, music_dir: Path, covers_dir: Path
+        self,
+        video_id: str,
+        client: str,
+        music_dir: Path,
+        covers_dir: Path,
+        progress_hooks: list | None = None,
     ) -> DownloadResult:
         staging = music_dir / ".tmp"
         staging.mkdir(parents=True, exist_ok=True)
         outtmpl = staging / "%(id)s.%(ext)s"
         opts = build_ydl_opts(
-            client, outtmpl, self.ffmpeg_dir, getattr(self, "js_runtimes", None)
+            client,
+            outtmpl,
+            self.ffmpeg_dir,
+            getattr(self, "js_runtimes", None),
+            progress_hooks,
         )
 
         try:
@@ -190,12 +201,19 @@ class YouTubeSource:
         )
 
     def download(
-        self, video_id: str, music_dir: Path, covers_dir: Path, clients: list[str]
+        self,
+        video_id: str,
+        music_dir: Path,
+        covers_dir: Path,
+        clients: list[str],
+        progress_hooks: list | None = None,
     ) -> DownloadResult:
         last_error: DownloadFailed | None = None
         for client in clients:
             try:
-                return self._try_download(video_id, client, music_dir, covers_dir)
+                return self._try_download(
+                    video_id, client, music_dir, covers_dir, progress_hooks
+                )
             except DownloadFailed as exc:
                 last_error = exc
                 if exc.error_code in FATAL_ERRORS:
