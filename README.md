@@ -71,6 +71,20 @@ chỗ cũ. Không đổi được khi đang phát nhạc hoặc đang tải dở
 **Dọn thư viện** xoá bản ghi trỏ tới file đã mất, và nhập lại file nhạc bạn tự chép
 vào. Nó **không bao giờ xoá file nhạc**.
 
+---
+
+## Xoá bài không thích
+
+Chuột phải lên bài trong danh sách → **Xoá khỏi thư viện**. Hoặc chọn rồi bấm **Delete**.
+
+Chọn nhiều bài bằng **Ctrl+click** và **Shift+click** như File Explorer, rồi xoá một lần.
+
+Xoá là xoá cả bản ghi lẫn **file nhạc trên ổ đĩa**, không khôi phục được — có hộp xác
+nhận, và nút mặc định là *Huỷ*. Thư mục nghệ sĩ rỗng sau khi xoá cũng được dọn luôn.
+
+Đang phát chính bài bị xoá thì app tự dừng nhạc trước: Windows khoá file đang mở, xoá
+lúc đó sẽ thất bại im lặng và bài quay lại ngay lần bấm Dọn sau.
+
 **Phím media toàn máy** khi bật thì phím Play/Pause trên bàn phím thuộc về Mousike,
 Spotify hay trình duyệt không nhận được nữa. Tắt rồi mở lại app là trả về.
 
