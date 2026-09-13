@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -15,6 +16,7 @@ from musicplayer.library import Library
 from musicplayer.playback import Playback
 from musicplayer.queue import RepeatMode
 from musicplayer.ui.covers import BoNhoDemAnhBia
+from musicplayer.ui.download_panel import DownloadPanel
 from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
 from musicplayer.ui.player_bar import PlayerBar
 from musicplayer.ui.style import sinh_qss
@@ -50,6 +52,7 @@ class MainWindow(QMainWindow):
         for ten_hien, khoa in (
             ("Tất cả bài hát", "tat_ca"),
             ("Nghe gần đây", "gan_day"),
+            ("Đang tải", "dang_tai"),
         ):
             muc = QListWidgetItem(ten_hien)
             muc.setData(Qt.ItemDataRole.UserRole, khoa)
@@ -71,11 +74,16 @@ class MainWindow(QMainWindow):
         self.danh_sach = TrackListView(self.cache)
         self.danh_sach.yeu_cau_phat.connect(self._on_yeu_cau_phat)
 
+        self.bang_tai = DownloadPanel()
+        self.chong = QStackedWidget()
+        self.chong.addWidget(self.danh_sach)
+        self.chong.addWidget(self.bang_tai)
+
         giua = QVBoxLayout()
         giua.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], 0)
         giua.setSpacing(SO_DO["le"])
         giua.addLayout(hang_tren)
-        giua.addWidget(self.danh_sach, 1)
+        giua.addWidget(self.chong, 1)
 
         tren = QHBoxLayout()
         tren.setContentsMargins(0, 0, 0, 0)
@@ -155,6 +163,11 @@ class MainWindow(QMainWindow):
 
     def doi_muc(self, ten: str) -> None:
         self.muc_hien_tai = ten
+        self.chong.setCurrentWidget(
+            self.bang_tai if ten == "dang_tai" else self.danh_sach
+        )
+        # O loc chi loc thu vien, khong loc hang doi tai.
+        self.o_tim.setEnabled(ten != "dang_tai")
         self.nap_lai_danh_sach()
 
     def _on_loc(self, chu: str) -> None:
@@ -171,6 +184,8 @@ class MainWindow(QMainWindow):
         return self.library.search(chu) if chu else self.library.all_tracks()
 
     def nap_lai_danh_sach(self) -> None:
+        if self.muc_hien_tai == "dang_tai":
+            return
         self.danh_sach.dat_tracks(self._tracks_hien_tai())
         dang = self.playback.queue.current
         self.danh_sach.dat_bai_dang_phat(dang.id if dang else None)

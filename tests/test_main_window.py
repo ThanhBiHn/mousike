@@ -167,5 +167,20 @@ def test_qss_duoc_gan_vao_cua_so(cua_so):
     assert MAU["nhan"] in cua_so.styleSheet()
 
 
-def test_sidebar_co_dung_hai_muc(cua_so):
-    assert cua_so.sidebar.count() == 2
+def test_sidebar_co_dung_ba_muc(cua_so):
+    assert cua_so.sidebar.count() == 3
+
+
+def test_doi_sang_muc_dang_tai_thi_doi_trang(cua_so):
+    cua_so.doi_muc("dang_tai")
+    assert cua_so.chong.currentWidget() is cua_so.bang_tai
+    # O loc chi loc thu vien, khong loc hang doi tai.
+    assert cua_so.o_tim.isEnabled() is False
+
+
+def test_quay_lai_muc_thu_vien_thi_ve_danh_sach_bai(cua_so):
+    cua_so.doi_muc("dang_tai")
+    cua_so.doi_muc("tat_ca")
+    assert cua_so.chong.currentWidget() is cua_so.danh_sach
+    assert cua_so.o_tim.isEnabled() is True
+    assert cua_so.danh_sach.model().rowCount() == 3
