@@ -194,6 +194,32 @@ def command_play(library: Library, query: str | None) -> int:
     return 0
 
 
+def command_don(library: Library) -> int:
+    ket_qua = library.cleanup_orphans()
+
+    if ket_qua.ban_ghi_da_xoa:
+        print(f"Da xoa {len(ket_qua.ban_ghi_da_xoa)} ban ghi tro toi file da mat.")
+    else:
+        print("Khong co ban ghi nao tro toi file da mat.")
+
+    if not ket_qua.file_mo_coi:
+        print("Khong co file nhac nao nam ngoai thu vien.")
+        return 0
+
+    print(f"\nTim thay {len(ket_qua.file_mo_coi)} file nhac chua co trong thu vien:")
+    for tep in ket_qua.file_mo_coi:
+        print(f"  {tep.relative_to(library.paths.music_dir)}")
+
+    tra_loi = input("\nNhap lai vao thu vien? (y/N): ").strip().lower()
+    if tra_loi != "y":
+        print("Da bo qua. Khong file nao bi dong toi.")
+        return 0
+
+    so = library.nhap_lai_file_mo_coi(ket_qua.file_mo_coi)
+    print(f"Da nhap lai {so} bai.")
+    return 0
+
+
 def command_gui(library: Library, config: dict) -> int:
     import random
 
@@ -301,6 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     play_parser = sub.add_parser("play", help="Phat nhac")
     play_parser.add_argument("query", nargs="*")
     sub.add_parser("gui", help="Mo giao dien")
+    sub.add_parser("don", help="Don ban ghi mo coi va nhap lai file nhac la")
 
     args = parser.parse_args(argv)
     paths = resolve_paths(Path("."))
@@ -315,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_play(library, " ".join(args.query) or None)
     if args.command == "gui":
         return command_gui(library, config)
+    if args.command == "don":
+        return command_don(library)
 
     if not config["youtube_api_key"]:
         print(f"Chua co khoa API. Dien vao {paths.config_path}")

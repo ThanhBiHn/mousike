@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -5,6 +6,20 @@ from pathlib import Path
 
 from musicplayer.metadata import strip_accents
 from musicplayer.paths import AppPaths
+
+# Ten file nhac luon co dang "<Ten bai> [<video_id>].m4a" - Ke hoach 1 bat nhu
+# vay dung de dung lai database duoc khi can.
+#
+# Dung 11 ky tu chu khong phai {5,}: video ID cua YouTube luon dai dung 11.
+# Noi long hon se nhan nham "[remix]" hay "[live2024]" la video ID.
+_VIDEO_ID_TRONG_TEN = re.compile(r"\[([A-Za-z0-9_\-]{11})\]\s*$")
+
+DUOI_NHAC = {".m4a", ".mp3", ".opus", ".webm", ".ogg"}
+
+
+def video_id_tu_ten_file(ten: str) -> str | None:
+    khop = _VIDEO_ID_TRONG_TEN.search(Path(ten).stem)
+    return khop.group(1) if khop else None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks (
@@ -50,6 +65,12 @@ class Track(NewTrack):
     id: int
     added_at: str
     last_played_at: str | None = None
+
+
+@dataclass
+class KetQuaDon:
+    ban_ghi_da_xoa: list[int]
+    file_mo_coi: list[Path]
 
 
 @dataclass
@@ -180,6 +201,66 @@ class Library:
             (limit,),
         ).fetchall()
         return [self._to_track(row) for row in rows]
+
+    def cleanup_orphans(self) -> KetQuaDon:
+        """Don hai chieu, nhung KHONG BAO GIO xoa file nhac.
+
+        Xoa ban ghi tro toi file da mat thi vo hai - file di roi. Nhung xoa
+        file nhac khong co trong database la mat vinh vien, ma biet dau nguoi
+        dung tu chep vao. Nen ve thu hai chi bao cao lai de cho goi hoi co
+        muon nhap lai khong.
+        """
+        da_xoa = []
+        duong_dan_da_biet = set()
+        for track in self.all_tracks():
+            tep = self.paths.music_dir / track.file_path
+            if tep.exists():
+                duong_dan_da_biet.add(tep.resolve())
+            else:
+                self._conn.execute("DELETE FROM tracks WHERE id = ?", (track.id,))
+                da_xoa.append(track.id)
+        if da_xoa:
+            self._conn.commit()
+
+        mo_coi = []
+        if self.paths.music_dir.exists():
+            for tep in sorted(self.paths.music_dir.rglob("*")):
+                if not tep.is_file() or tep.suffix.lower() not in DUOI_NHAC:
+                    continue
+                phan = tep.relative_to(self.paths.music_dir).parts
+                # music/.tmp la cho yt-dlp tai do, khong phai file mo coi.
+                if any(p.startswith(".") for p in phan):
+                    continue
+                if tep.resolve() not in duong_dan_da_biet:
+                    mo_coi.append(tep)
+
+        return KetQuaDon(ban_ghi_da_xoa=da_xoa, file_mo_coi=mo_coi)
+
+    def nhap_lai_file_mo_coi(self, files: list[Path]) -> int:
+        """Dung lai ban ghi tu ten file.
+
+        Ke hoach 1 bat ten file co dang "<Ten bai> [<video_id>].m4a" dung de
+        lam viec nay. Nghe si lay tu ten thu muc cha.
+        """
+        so = 0
+        for tep in files:
+            video_id = video_id_tu_ten_file(tep.name)
+            if video_id is None or self.exists(video_id):
+                continue
+            ten_bai = _VIDEO_ID_TRONG_TEN.sub("", tep.stem).strip()
+            self.add(
+                NewTrack(
+                    video_id=video_id,
+                    title=ten_bai or tep.stem,
+                    artist=tep.parent.name,
+                    duration_sec=0,
+                    file_path=str(tep.relative_to(self.paths.music_dir)),
+                    cover_path=None,
+                    source="nhap_lai",
+                )
+            )
+            so += 1
+        return so
 
     def load_state(self) -> AppState:
         row = self._conn.execute("SELECT * FROM app_state WHERE id = 1").fetchone()
