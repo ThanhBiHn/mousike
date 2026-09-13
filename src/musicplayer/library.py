@@ -173,7 +173,15 @@ class Library:
         if row is None:
             return
         if delete_file:
-            Path(self.paths.music_dir / row["file_path"]).unlink(missing_ok=True)
+            tep = Path(self.paths.music_dir / row["file_path"])
+            tep.unlink(missing_ok=True)
+            # Xoa bai cuoi cua mot nghe si thi con lai mot thu muc rong khong
+            # ai dung toi. rmdir chi xoa duoc thu muc rong nen no tu an toan:
+            # con bai khac thi nem OSError va ta bo qua.
+            try:
+                tep.parent.rmdir()
+            except OSError:
+                pass
         self._conn.execute("DELETE FROM tracks WHERE id = ?", (track_id,))
         self._conn.commit()
 

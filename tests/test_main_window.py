@@ -251,3 +251,63 @@ def test_trang_cai_dat_biet_hoi_trang_thai_phat(cua_so):
     assert cua_so.trang_cai_dat.ly_do_khong_doi_duoc() == ""
     cua_so.playback.play_index(0)
     assert cua_so.trang_cai_dat.ly_do_khong_doi_duoc() != ""
+
+
+def test_xoa_bai_thi_bien_khoi_thu_vien(cua_so, library):
+    truoc = len(library.all_tracks())
+    bai = library.all_tracks()[0]
+    cua_so.xoa_bai([bai.id])
+    assert len(library.all_tracks()) == truoc - 1
+
+
+def test_xoa_nhieu_bai_mot_lan(cua_so, library):
+    ids = [t.id for t in library.all_tracks()[:2]]
+    cua_so.xoa_bai(ids)
+    assert len(library.all_tracks()) == 1
+
+
+def test_xoa_xong_thi_nap_lai_danh_sach(cua_so, library):
+    cua_so.show()
+    cua_so.doi_muc("tat_ca")
+    truoc = cua_so.danh_sach.model().rowCount()
+    cua_so.xoa_bai([library.all_tracks()[0].id])
+    assert cua_so.danh_sach.model().rowCount() == truoc - 1
+
+
+def test_xoa_bai_dang_phat_thi_dung_nhac_truoc(cua_so, library):
+    """Windows khoa file dang mo: unlink that bai im lang, ban ghi bien mat ma
+    file van nam do, va nut Don se nhap lai chinh bai do."""
+    cua_so.show()
+    cua_so.playback.play_index(0)
+    assert cua_so.playback.player.state == "playing"
+    dang_phat = cua_so.playback.queue.current
+    cua_so.xoa_bai([dang_phat.id])
+    assert cua_so.playback.player.state != "playing"
+
+
+def test_xoa_bai_khac_thi_khong_dung_nhac(cua_so, library):
+    cua_so.show()
+    cua_so.playback.play_index(0)
+    dang_phat = cua_so.playback.queue.current
+    khac = [t.id for t in library.all_tracks() if t.id != dang_phat.id][0]
+    cua_so.xoa_bai([khac])
+    assert cua_so.playback.player.state == "playing"
+
+
+def test_xoa_danh_sach_rong_thi_khong_lam_gi(cua_so, library):
+    truoc = len(library.all_tracks())
+    cua_so.xoa_bai([])
+    assert len(library.all_tracks()) == truoc
+
+
+def test_loi_nhan_xac_nhan_neu_dich_danh_ten_bai(cua_so, library):
+    """Mot bai thi neu dung ten. Nhieu bai thi neu so luong."""
+    bai = library.all_tracks()[0]
+    assert bai.title in cua_so.loi_xac_nhan_xoa([bai.id])
+    ids = [t.id for t in library.all_tracks()[:2]]
+    assert "2" in cua_so.loi_xac_nhan_xoa(ids)
+
+
+def test_loi_nhan_xac_nhan_noi_ro_xoa_ca_file(cua_so, library):
+    chu = cua_so.loi_xac_nhan_xoa([library.all_tracks()[0].id])
+    assert "ổ đĩa" in chu.lower() or "file" in chu.lower()

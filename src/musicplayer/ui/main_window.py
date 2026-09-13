@@ -79,6 +79,7 @@ class MainWindow(QMainWindow):
 
         self.danh_sach = TrackListView(self.cache)
         self.danh_sach.yeu_cau_phat.connect(self._on_yeu_cau_phat)
+        self.danh_sach.yeu_cau_xoa.connect(self._on_yeu_cau_xoa)
 
         self.rong_thu_vien = TrangThaiRong(
             "Chưa có bài nào",
@@ -207,6 +208,55 @@ class MainWindow(QMainWindow):
         # noi no khong lam gi ca - chi bi lam mo di.
         self.o_tim.setVisible(ten in ("tat_ca", "gan_day"))
         self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
+        self.nap_lai_danh_sach()
+
+    def loi_xac_nhan_xoa(self, ids: list) -> str:
+        """Chu trong hop xac nhan. Tach rieng de test doc duoc ma khong phai
+        mo hop thoai that - hop thoai that chan luong va test se treo."""
+        if len(ids) == 1:
+            track = self.library.track_by_id(ids[0])
+            ten = f"“{track.title}”" if track else "bài này"
+            return (
+                f"Xoá {ten} khỏi thư viện?\n\n"
+                "File nhạc sẽ bị xoá khỏi ổ đĩa và không khôi phục được."
+            )
+        return (
+            f"Xoá {len(ids)} bài khỏi thư viện?\n\n"
+            "Các file nhạc sẽ bị xoá khỏi ổ đĩa và không khôi phục được."
+        )
+
+    def _on_yeu_cau_xoa(self, ids: list) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        if not ids:
+            return
+        hop = QMessageBox(self)
+        hop.setWindowTitle("Xoá khỏi thư viện")
+        hop.setText(self.loi_xac_nhan_xoa(ids))
+        hop.setIcon(QMessageBox.Icon.Warning)
+        hop.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+        )
+        hop.button(QMessageBox.StandardButton.Yes).setText("Xoá")
+        hop.button(QMessageBox.StandardButton.Cancel).setText("Huỷ")
+        # Mac dinh la Huy: bam Enter theo phan xa thi khong mat gi.
+        hop.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        if hop.exec() == QMessageBox.StandardButton.Yes:
+            self.xoa_bai(ids)
+
+    def xoa_bai(self, ids: list) -> None:
+        """Xoa that, khong hoi lai. Hop xac nhan nam o _on_yeu_cau_xoa."""
+        if not ids:
+            return
+        dang_phat = self.playback.queue.current
+        if dang_phat is not None and dang_phat.id in ids:
+            # Windows khoa file dang mo: unlink that bai IM LANG, ban ghi bien
+            # mat ma file van nam do, va nut Don se nhap lai chinh bai do.
+            self.playback.player.stop()
+
+        for track_id in ids:
+            self.library.remove(track_id, delete_file=True)
+
         self.nap_lai_danh_sach()
 
     def _con_bai_dang_tai(self) -> bool:

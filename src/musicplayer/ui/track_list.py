@@ -2,6 +2,7 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QListView,
+    QMenu,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -95,6 +96,9 @@ class TrackDelegate(QStyledItemDelegate):
 
 class TrackListView(QListView):
     yeu_cau_phat = Signal(int)
+    # Danh sach id, khong phai chi so dong: chi so dong cua danh sach DANG HIEN
+    # khong phai chi so trong thu vien, va sau khi loc thi hai cai lech nhau.
+    yeu_cau_xoa = Signal(list)
 
     def __init__(self, cache: BoNhoDemAnhBia, parent=None):
         super().__init__(parent)
@@ -103,13 +107,52 @@ class TrackListView(QListView):
         self.setModel(self._model)
         self.setItemDelegate(TrackDelegate(cache, self))
         self.setMouseTracking(True)
-        self.setSelectionMode(QListView.SelectionMode.SingleSelection)
+        self.setSelectionMode(QListView.SelectionMode.ExtendedSelection)
         self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.doubleClicked.connect(self._on_double_click)
+        self.customContextMenuRequested.connect(self._on_chuot_phai)
 
     def _on_double_click(self, index: QModelIndex) -> None:
         if index.isValid():
             self.yeu_cau_phat.emit(index.row())
+
+    def id_dang_chon(self) -> list[int]:
+        ids = []
+        for index in self.selectionModel().selectedIndexes():
+            track = index.data(VAI_TRO_TRACK)
+            if track is not None:
+                ids.append(track.id)
+        return ids
+
+    def tao_menu(self) -> QMenu | None:
+        """Menu chuot phai. Tra None khi khong co bai nao duoc chon.
+
+        Tach ra khoi _on_chuot_phai de test doc duoc noi dung menu ma khong
+        phai mo mot menu that - menu that chan luong cho toi khi nguoi dung
+        bam, va test se treo.
+        """
+        ids = self.id_dang_chon()
+        if not ids:
+            return None
+        menu = QMenu(self)
+        nhan = "Xoá khỏi thư viện" if len(ids) == 1 else f"Xoá {len(ids)} bài"
+        hanh_dong = menu.addAction(nhan)
+        hanh_dong.triggered.connect(lambda: self.yeu_cau_xoa.emit(ids))
+        return menu
+
+    def _on_chuot_phai(self, diem) -> None:
+        menu = self.tao_menu()
+        if menu is not None:
+            menu.exec(self.viewport().mapToGlobal(diem))
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Delete:
+            ids = self.id_dang_chon()
+            if ids:
+                self.yeu_cau_xoa.emit(ids)
+            return
+        super().keyPressEvent(event)
 
     def dat_tracks(self, tracks: list[Track]) -> None:
         self._model.dat_tracks(tracks)

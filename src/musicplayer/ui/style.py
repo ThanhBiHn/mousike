@@ -224,6 +224,24 @@ QLabel#rong_tieu_de {{
     font-weight: 600;
 }}
 
+QMenu {{
+    background-color: {nen_noi};
+    border: 1px solid {vien};
+    border-radius: {bo_goc}px;
+    padding: {le_nho}px;
+}}
+
+QMenu::item {{
+    color: {chu};
+    padding: 7px {le}px;
+    border-radius: 4px;
+}}
+
+QMenu::item:selected {{
+    background-color: {nen_chon};
+    color: {nhan};
+}}
+
 QScrollBar:vertical {{
     background: transparent;
     width: 10px;

@@ -128,3 +128,102 @@ def test_cache_dung_lai_pixmap_da_nap(qtbot, tmp_path):
     lan2 = c.lay("a.jpg", 34)
     assert lan1 is not None
     assert lan1 is lan2
+
+
+def _dung_view(qtbot, tracks):
+    from musicplayer.ui.covers import BoNhoDemAnhBia
+    from musicplayer.ui.track_list import TrackListView
+
+    v = TrackListView(BoNhoDemAnhBia("."))
+    qtbot.addWidget(v)
+    v.dat_tracks(tracks)
+    return v
+
+
+def test_chon_duoc_nhieu_bai(qtbot):
+    """Doi tung bai mot khi muon don thu vien la met. Ctrl+click va Shift+click
+    nhu File Explorer."""
+    from PySide6.QtWidgets import QListView
+
+    v = _dung_view(qtbot, make_tracks(3))
+    assert v.selectionMode() == QListView.SelectionMode.ExtendedSelection
+
+
+def test_id_dang_chon_tra_dung_danh_sach(qtbot):
+    tracks = make_tracks(3)
+    v = _dung_view(qtbot, tracks)
+    m = v.model()
+    v.selectionModel().select(
+        m.index(0, 0), v.selectionModel().SelectionFlag.Select
+    )
+    v.selectionModel().select(
+        m.index(2, 0), v.selectionModel().SelectionFlag.Select
+    )
+    assert sorted(v.id_dang_chon()) == sorted([tracks[0].id, tracks[2].id])
+
+
+def test_khong_chon_gi_thi_tra_rong(qtbot):
+    v = _dung_view(qtbot, make_tracks(1))
+    assert v.id_dang_chon() == []
+
+
+def test_bam_Delete_thi_phat_tin_hieu_xoa(qtbot):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    tracks = make_tracks(1)
+    v = _dung_view(qtbot, tracks)
+    v.selectionModel().select(
+        v.model().index(0, 0), v.selectionModel().SelectionFlag.Select
+    )
+    with qtbot.waitSignal(v.yeu_cau_xoa, timeout=1000) as bat:
+        v.keyPressEvent(
+            QKeyEvent(
+                QKeyEvent.Type.KeyPress, Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier
+            )
+        )
+    assert bat.args == [[tracks[0].id]]
+
+
+def test_bam_Delete_khi_khong_chon_gi_thi_khong_phat(qtbot):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    v = _dung_view(qtbot, make_tracks(1))
+    nhan = []
+    v.yeu_cau_xoa.connect(nhan.append)
+    v.keyPressEvent(
+        QKeyEvent(
+            QKeyEvent.Type.KeyPress, Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier
+        )
+    )
+    assert nhan == []
+
+
+def test_menu_chuot_phai_co_muc_xoa(qtbot):
+    tracks = make_tracks(1)
+    v = _dung_view(qtbot, tracks)
+    v.selectionModel().select(
+        v.model().index(0, 0), v.selectionModel().SelectionFlag.Select
+    )
+    menu = v.tao_menu()
+    assert menu is not None
+    assert any("Xoá" in a.text() for a in menu.actions())
+
+
+def test_khong_chon_gi_thi_khong_co_menu(qtbot):
+    v = _dung_view(qtbot, make_tracks(1))
+    assert v.tao_menu() is None
+
+
+def test_menu_chuot_phai_duoc_to_mau_theo_theme(qtbot):
+    """QMenu khong co luat QSS thi dung hop xam sang mac dinh cua Windows,
+    choi han voi nen toi. Chi nhin anh chup moi thay."""
+    from musicplayer.ui.style import sinh_qss
+    from musicplayer.ui.theme import MAU
+
+    qss = sinh_qss()
+    assert "QMenu {" in qss
+    assert "QMenu::item:selected" in qss
+    # Nen cua menu phai la mot mau trong theme, khong phai mac dinh he thong.
+    assert MAU["nen_noi"] in qss.split("QMenu {")[1].split("}")[0]
