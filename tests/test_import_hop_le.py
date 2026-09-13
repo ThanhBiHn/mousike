@@ -46,3 +46,10 @@ def test_mo_dun_duoc_import_co_that(tep, dong, ten):
     assert importlib.util.find_spec(ten) is not None, (
         f"{tep}:{dong} import {ten} - mo dun nay khong ton tai"
     )
+
+
+def test_cua_so_chinh_co_duong_thoat_duoc_noi():
+    """Bam X phat yeu_cau_thoat, nhung tin hieu khong ai noi thi X chi dong cua
+    so ma app van chay ngam trong khay - dung thu dang muon bo."""
+    ma = (GOC / "musicplayer" / "cli.py").read_text(encoding="utf-8")
+    assert "cua_so.yeu_cau_thoat.connect(" in ma

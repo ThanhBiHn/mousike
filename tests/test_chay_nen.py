@@ -49,12 +49,15 @@ def cua_so(qtbot, library):
     return tao_cua_so(qtbot, library)
 
 
-def test_bam_X_thi_an_chu_khong_dong(cua_so):
+def test_bam_X_thi_nhan_su_kien_dong(cua_so):
+    """Doi vai o ban nay: X la thoat han, nut thu nho moi la thu ve khay.
+
+    Truoc day X goi event.ignore() de cua so khong dong. Nay no phai nhan su
+    kien - khong nhan thi cua so khong bao gio dong duoc."""
     cua_so.show()
     su_kien = QCloseEvent()
     cua_so.closeEvent(su_kien)
-    assert cua_so.isVisible() is False
-    assert su_kien.isAccepted() is False
+    assert su_kien.isAccepted() is True
 
 
 def test_bam_X_thi_luu_hinh_hoc(cua_so, library):
@@ -89,14 +92,8 @@ def test_hinh_hoc_hong_khong_lam_sap(qtbot, library):
     w.khoi_phuc_hinh_hoc_da_luu()
 
 
-def test_lan_dau_bam_X_thi_bao_mot_lan(cua_so, library):
-    assert load_config(library.paths)["da_bao_thu_gon_khay"] is False
-    da_bao = []
-    cua_so.can_bao_thu_gon.connect(lambda: da_bao.append(1))
-    cua_so.show()
-    cua_so.closeEvent(QCloseEvent())
-    assert da_bao == [1]
-    assert load_config(library.paths)["da_bao_thu_gon_khay"] is True
+# Phep thu "lan dau bao mot lan" da chuyen sang nut thu nho:
+# xem test_thu_nho_lan_dau_thi_bao_mot_lan o cuoi file.
 
 
 def test_lan_sau_khong_bao_nua(cua_so, library):
@@ -105,10 +102,12 @@ def test_lan_sau_khong_bao_nua(cua_so, library):
     save_config(library.paths, config)
     cua_so.dat_config(load_config(library.paths), library.paths)
 
+    from PySide6.QtCore import Qt
+
     da_bao = []
     cua_so.can_bao_thu_gon.connect(lambda: da_bao.append(1))
     cua_so.show()
-    cua_so.closeEvent(QCloseEvent())
+    cua_so.setWindowState(Qt.WindowState.WindowMinimized)
     assert da_bao == []
 
 
@@ -178,3 +177,66 @@ def test_cua_so_thu_hep_duoc(qtbot, library):
     assert w.minimumWidth() <= 683, (
         f"be rong toi thieu {w.minimumWidth()}px, khong snap duoc nua nam man 1366"
     )
+
+
+def test_bam_X_thi_thoat_han(cua_so, qtbot):
+    """Truoc day X chi an di. Nay X la thoat that."""
+    cua_so.show()
+    with qtbot.waitSignal(cua_so.yeu_cau_thoat, timeout=1000):
+        cua_so.closeEvent(QCloseEvent())
+
+
+def test_bam_X_van_luu_hinh_hoc_va_bai_dang_nghe(cua_so, library):
+    """Thoat ma mat cho dang nghe thi te hon truoc."""
+    cua_so.show()
+    cua_so.resize(cua_so.minimumWidth() + 40, 500)
+    cua_so.closeEvent(QCloseEvent())
+    assert library.load_state().window_geometry
+
+
+def test_thu_nho_thi_an_ve_khay(cua_so, qapp):
+    """Thu ve khay chuyen tu nut X sang nut thu nho."""
+    from PySide6.QtCore import Qt
+
+    cua_so.show()
+    assert cua_so.isVisible()
+    cua_so.setWindowState(Qt.WindowState.WindowMinimized)
+    qapp.processEvents()
+    assert not cua_so.isVisible()
+
+
+def test_thu_nho_roi_hien_lai_thi_khong_con_o_trang_thai_thu_nho(cua_so, qapp):
+    """hide() luc dang thu nho thi lan sau show() cua so hien lai VAN thu nho -
+    trong nhu bam vao icon khay ma khong co gi xay ra."""
+    from PySide6.QtCore import Qt
+
+    cua_so.show()
+    cua_so.setWindowState(Qt.WindowState.WindowMinimized)
+    qapp.processEvents()
+    assert not cua_so.isMinimized()
+    cua_so.show()
+    qapp.processEvents()
+    assert cua_so.isVisible()
+
+
+def test_thu_nho_lan_dau_thi_bao_mot_lan(cua_so, library, qapp):
+    """Thong bao 'app van chay trong khay' chuyen tu nut X sang nut thu nho."""
+    from PySide6.QtCore import Qt
+
+    assert load_config(library.paths)["da_bao_thu_gon_khay"] is False
+    da_bao = []
+    cua_so.can_bao_thu_gon.connect(lambda: da_bao.append(1))
+    cua_so.show()
+    cua_so.setWindowState(Qt.WindowState.WindowMinimized)
+    qapp.processEvents()
+    assert da_bao == [1]
+    assert load_config(library.paths)["da_bao_thu_gon_khay"] is True
+
+
+def test_bam_X_khong_bao_thu_gon_khay(cua_so, library):
+    """X la thoat, khong phai thu gon - bao 'van chay trong khay' la noi doi."""
+    da_bao = []
+    cua_so.can_bao_thu_gon.connect(lambda: da_bao.append(1))
+    cua_so.show()
+    cua_so.closeEvent(QCloseEvent())
+    assert da_bao == []

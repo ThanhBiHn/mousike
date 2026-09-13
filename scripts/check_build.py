@@ -71,6 +71,13 @@ def khong_lot_du_lieu_rieng() -> bool:
     return not lot
 
 
+def co_file_canh_exe(ten: str, nhan: str) -> bool:
+    """Khac co_file: file nay phai nam CANH exe, khong duoc nam trong _internal."""
+    co = (RA / ten).is_file()
+    print(f"{nhan} canh exe: {'OK' if co else 'THIEU'}")
+    return co
+
+
 def co_cho_portable() -> bool:
     """data/ va music/ phai nam CANH exe, khong phai trong _internal.
 
@@ -101,6 +108,7 @@ def main() -> int:
         co_file("QtMultimedia.pyd", "Qt Multimedia"),
         khong_lot_du_lieu_rieng(),
         co_cho_portable(),
+        co_file_canh_exe("Tao loi tat.bat", "File tao loi tat"),
     ]
 
     mo_dun = _mo_dun_da_dong_bang()

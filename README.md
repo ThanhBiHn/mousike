@@ -11,17 +11,23 @@ Nghe nhạc thì không cần mạng và không cần cài gì. Tải nhạc m�
 Cách này không cần cài Python, ffmpeg hay Node.
 
 1. Giải nén thư mục `Mousike` ra chỗ nào cũng được — ổ USB cũng chạy.
-2. Chạy `Mousike.exe`.
+2. Bấm đúp **`Tao loi tat.bat`** một lần: nó tạo lối tắt ở Desktop và Start Menu,
+   trỏ đúng thư mục bạn vừa đặt. Sau đó gõ `mousike` ở Start là mở được.
+3. Hoặc chạy thẳng `Mousike.exe`.
 
 Thư mục phải giữ nguyên hình dạng này:
 
 ```
 Mousike/
   Mousike.exe
+  Tao loi tat.bat   bấm đúp một lần để có lối tắt ở Desktop và Start Menu
   _internal/        ffmpeg, deno, tiện ích Chrome — đừng đụng vào
   data/             database, cấu hình, ảnh bìa, nhật ký
   music/            nhạc đã tải
 ```
+
+Lối tắt trỏ tới `Mousike.exe` **cùng thư mục với file .bat**, không ghi cứng đường
+dẫn — nhưng chuyển thư mục đi chỗ khác thì phải bấm lại file .bat một lần nữa.
 
 **Đừng xoá thư mục `data`.** Không có nó, app quay về chế độ cài đặt và ghi vào
 `%APPDATA%\Mousike` — lúc đó thư viện trông như biến mất, dù nhạc vẫn còn trong
@@ -70,6 +76,18 @@ chỗ cũ. Không đổi được khi đang phát nhạc hoặc đang tải dở
 
 **Dọn thư viện** xoá bản ghi trỏ tới file đã mất, và nhập lại file nhạc bạn tự chép
 vào. Nó **không bao giờ xoá file nhạc**.
+
+---
+
+## Hai nút trên thanh tiêu đề
+
+| Nút | Làm gì |
+|---|---|
+| `−` thu nhỏ | **Thu về khay hệ thống.** App vẫn chạy, nhạc vẫn phát. Bấm icon khay để hiện lại. |
+| `×` đóng | **Thoát hẳn.** Nhạc dừng, app đóng. Vị trí đang nghe vẫn được lưu. |
+
+Đây là kiểu Spotify và Telegram dùng. Đổi lại: `−` không thu nhỏ xuống thanh tác vụ
+theo kiểu thường được nữa, và bấm nhầm `×` là app đóng thật chứ không chỉ ẩn đi.
 
 ---
 

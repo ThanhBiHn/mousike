@@ -89,6 +89,10 @@ def main() -> int:
 
     ra = GOC / "dist" / "Mousike"
 
+    # PyInstaller do datas vao _internal/. File tao loi tat phai nam CANH exe
+    # thi nguoi dung moi thay va bam duoc.
+    shutil.copy2(GOC / "Tao loi tat.bat", ra / "Tao loi tat.bat")
+
     # resolve_paths lay su ton tai cua data/ lam dau hieu che do portable.
     # Goi khong co san data/ thi lan chay dau tien am tham roi ve %APPDATA%,
     # va thu muc music/ nguoi dung chep theo ben canh exe thanh vo hinh.

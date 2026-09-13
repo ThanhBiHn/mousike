@@ -32,3 +32,6 @@ mockup-*.png
 # Anh chup luc phat trien
 ket-qua-*.png
 tien-do-*.png
+
+# File tao loi tat co ban trong repo, dung bo qua
+!Tao loi tat.bat

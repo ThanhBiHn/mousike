@@ -23,6 +23,9 @@ du_lieu = [
     (str(GOC / "ffmpeg" / "ffprobe.exe"), "ffmpeg"),
     (str(GOC / "deno.exe"), "."),
     (str(GOC / "extension"), "extension"),
+    # File tao loi tat. PyInstaller do datas vao _internal, nen build.py chep
+    # no ra canh exe sau khi build - de canh exe thi nguoi dung moi thay.
+    (str(GOC / "Tao loi tat.bat"), "."),
 ] + plugin_data
 
 an_import = plugin_modules + [

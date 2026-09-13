@@ -387,6 +387,8 @@ def command_gui(library: Library, config: dict) -> int:
         app.quit()
 
     khay.yeu_cau_thoat.connect(thoat)
+    # Bam X tren cua so cung di qua dung cho don dep nay, khong co duong rieng.
+    cua_so.yeu_cau_thoat.connect(thoat)
 
     cua_so.show()
     ma = app.exec()

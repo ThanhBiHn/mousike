@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
@@ -38,6 +38,9 @@ class MainWindow(QMainWindow):
     """
 
     can_bao_thu_gon = Signal()
+    # Bam X la thoat han. Cua so khong tu goi app.quit() - cli noi tin hieu
+    # nay vao cho don dep chung, cung cho ma muc Thoat cua khay di qua.
+    yeu_cau_thoat = Signal()
 
     def __init__(self, library: Library, playback: Playback, parent=None):
         super().__init__(parent)
@@ -317,12 +320,8 @@ class MainWindow(QMainWindow):
     def khoi_phuc_hinh_hoc_da_luu(self) -> None:
         khoi_phuc_hinh_hoc(self, self.library.load_state().window_geometry)
 
-    def closeEvent(self, event) -> None:
-        """Bam X thi an cua so, khong thoat app.
-
-        hide() mot minh da du de go khoi thanh tac vu va giu nguyen hinh hoc -
-        khong can dong cham gi toi co cua so.
-        """
+    def luu_trang_thai(self) -> None:
+        """Ghi hinh hoc va cho dang nghe xuong dia."""
         # Ghi hinh hoc truoc, roi de playback.save_state() lam phan con lai.
         # save_state doc window_geometry dang co roi giu nguyen, nen thu tu nay
         # cho ca hai thu deu moi. Chep tay nam truong cua AppState o day se sot
@@ -332,21 +331,48 @@ class MainWindow(QMainWindow):
         self.library.save_state(cu)
         self.playback.save_state()
 
-        config = getattr(self, "_config", None)
-        if config is not None and not config.get("da_bao_thu_gon_khay"):
-            # Doc lai tu dia roi moi ghi, KHONG ghi de bang cai dict dang giu.
-            # Dict nay nap tu luc khoi dong app; tu do toi gio da co nguoi khac
-            # ghi vao config - lay_token() sinh server_token ngay sau do la mot.
-            # Ghi de bang ban cu la xoa sach token, va loi lo ra tan lan mo app
-            # sau voi thong bao "Token sai" chang chi vao dau ca.
-            tren_dia = load_config(self._paths)
-            tren_dia["da_bao_thu_gon_khay"] = True
-            save_config(self._paths, tren_dia)
-            config["da_bao_thu_gon_khay"] = True
-            self.can_bao_thu_gon.emit()
+    def closeEvent(self, event) -> None:
+        """Bam X la THOAT HAN.
 
+        Truoc day X chi an cua so di. Doi vai: X thoat, nut thu nho moi la thu
+        ve khay.
+
+        Van luu trang thai truoc khi thoat - thoat ma mat cho dang nghe thi te
+        hon truoc.
+        """
+        self.luu_trang_thai()
+        event.accept()
+        self.yeu_cau_thoat.emit()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() != QEvent.Type.WindowStateChange:
+            return
+        if not self.isMinimized():
+            return
+
+        self.luu_trang_thai()
+        self._bao_thu_gon_lan_dau()
+        # Go co thu nho TRUOC khi an. hide() luc dang thu nho thi lan sau
+        # show() cua so hien lai VAN o trang thai thu nho - trong nhu bam vao
+        # icon khay ma khong co gi xay ra.
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.hide()
-        event.ignore()
+
+    def _bao_thu_gon_lan_dau(self) -> None:
+        config = getattr(self, "_config", None)
+        if config is None or config.get("da_bao_thu_gon_khay"):
+            return
+        # Doc lai tu dia roi moi ghi, KHONG ghi de bang cai dict dang giu.
+        # Dict nay nap tu luc khoi dong app; tu do toi gio da co nguoi khac
+        # ghi vao config - lay_token() sinh server_token ngay sau do la mot.
+        # Ghi de bang ban cu la xoa sach token, va loi lo ra tan lan mo app
+        # sau voi thong bao "Token sai" chang chi vao dau ca.
+        tren_dia = load_config(self._paths)
+        tren_dia["da_bao_thu_gon_khay"] = True
+        save_config(self._paths, tren_dia)
+        config["da_bao_thu_gon_khay"] = True
+        self.can_bao_thu_gon.emit()
 
     def dat_download_manager(self, manager) -> None:
         self.download_manager = manager
