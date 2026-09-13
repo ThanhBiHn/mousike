@@ -238,3 +238,30 @@ def test_nhan_token_hien_sau_khi_sao(trang, qapp):
     trang.show()
     trang.nut_sao_token.click()
     assert trang.nhan_token.isVisible()
+
+
+def test_nut_sao_token_giu_dung_be_rong_cua_no(trang):
+    """Nhan ben canh an di thi nut thanh muc duy nhat trong hang va layout
+    gian no ra - trong nhu mot thanh chan ngang the. Da gap dung loi nay o
+    nut "Them nhac" ngoai man hinh chinh.
+
+    So voi sizeHint chu khong voi mot con so go cung: doi chu tren nut la con
+    so do sai, ma loi that thi van khong bat duoc.
+    """
+    trang.resize(700, 600)
+    trang.show()
+    assert trang.nut_sao_token.width() == trang.nut_sao_token.sizeHint().width()
+
+
+def test_khong_nut_nao_tren_trang_gian_het_chieu_ngang(trang):
+    """Quet ca trang chu khong chi mot nut: loi nay da xuat hien hai lan."""
+    trang.resize(700, 600)
+    trang.show()
+    rong = trang.width()
+    for nut in (
+        trang.nut_doi_thu_muc,
+        trang.nut_don,
+        trang.nut_hien_khoa,
+        trang.nut_sao_token,
+    ):
+        assert nut.width() < rong / 2, f"{nut.text()} rong {nut.width()}/{rong}"

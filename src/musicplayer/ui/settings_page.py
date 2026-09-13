@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -118,6 +119,18 @@ class SettingsPage(QWidget):
             trong.addWidget(n)
         return o
 
+    def _nut(self, chu: str) -> QPushButton:
+        """Nut khong bao gio gian het chieu ngang.
+
+        QPushButton mac dinh co the gian. Nhan ben canh an di thi nut thanh
+        muc duy nhat trong hang va layout gian no ra thanh mot thanh chan
+        ngang the - da gap dung loi nay hai lan, mot o nut "Them nhac".
+        """
+        n = QPushButton(chu)
+        n.setCursor(Qt.CursorShape.PointingHandCursor)
+        n.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        return n
+
     def _bao(self, chu: str) -> None:
         """Dat chu cho dong ket qua, an di khi rong."""
         self.nhan_ket_qua_don.setText(chu)
@@ -136,8 +149,7 @@ class SettingsPage(QWidget):
         self.nhan_thu_muc = QLabel(str(self.library.paths.music_dir))
         self.nhan_thu_muc.setObjectName("duong_dan")
         self.nhan_thu_muc.setWordWrap(True)
-        self.nut_doi_thu_muc = QPushButton("Đổi thư mục...")
-        self.nut_doi_thu_muc.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_doi_thu_muc = self._nut("Đổi thư mục...")
         self.nut_doi_thu_muc.clicked.connect(self._on_bam_doi_thu_muc)
 
         hang = QHBoxLayout()
@@ -151,8 +163,7 @@ class SettingsPage(QWidget):
         self.nhan_dung_luong.setObjectName("chu_mo")
         trong.addWidget(self.nhan_dung_luong)
 
-        self.nut_don = QPushButton("Dọn thư viện")
-        self.nut_don.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_don = self._nut("Dọn thư viện")
         self.nut_don.clicked.connect(self._on_don)
         self.nhan_ket_qua_don = QLabel("")
         self.nhan_ket_qua_don.setObjectName("chu_mo")
@@ -175,9 +186,8 @@ class SettingsPage(QWidget):
         self.o_khoa_api.setPlaceholderText("Khoá YouTube Data API v3")
         self.o_khoa_api.editingFinished.connect(self._on_luu_khoa)
 
-        self.nut_hien_khoa = QPushButton("Hiện")
+        self.nut_hien_khoa = self._nut("Hiện")
         self.nut_hien_khoa.setCheckable(True)
-        self.nut_hien_khoa.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_hien_khoa.toggled.connect(self._on_hien_khoa)
 
         hang = QHBoxLayout()
@@ -203,8 +213,7 @@ class SettingsPage(QWidget):
             "Mở cổng 47823 chỉ trên máy này. Cần mở lại app sau khi đổi.",
         )
 
-        self.nut_sao_token = QPushButton("Sao chép token cho tiện ích")
-        self.nut_sao_token.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_sao_token = self._nut("Sao chép token cho tiện ích")
         self.nut_sao_token.clicked.connect(self._on_sao_token)
         self.nhan_token = QLabel("")
         self.nhan_token.setObjectName("chu_mo")
@@ -215,7 +224,10 @@ class SettingsPage(QWidget):
         hang.setContentsMargins(0, 0, 0, 0)
         hang.setSpacing(SO_DO["le_nho"])
         hang.addWidget(self.nut_sao_token)
-        hang.addWidget(self.nhan_token, 1)
+        hang.addWidget(self.nhan_token, 100)
+        # Nhan ben canh an di thi nut thanh muc duy nhat trong hang va layout
+        # gian no het chieu ngang. Da gap dung loi nay o nut "Them nhac".
+        hang.addStretch(1)
         trong.addLayout(hang)
 
         self.cong_tac_clipboard = self._cong_tac(
