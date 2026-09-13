@@ -132,3 +132,28 @@ def test_luu_trang_thai_phat_nhac_khong_xoa_mat_hinh_hoc(cua_so, library):
 
     cua_so.playback.save_state()
     assert library.load_state().window_geometry == hinh_hoc
+
+
+def test_bam_X_khong_duoc_xoa_token_sinh_sau_luc_nap_config(cua_so, library):
+    """Loi that, tim ra khi thu ban dong goi.
+
+    command_gui nap config luc khoi dong (token con rong), roi lay_token()
+    sinh token va ghi xuong dia. Cua so van giu cai dict cu trong bo nho, nen
+    bam X la no ghi de len va xoa sach token.
+
+    Hau qua kho lan ra: server dang chay van dung token cu nen extension van
+    chay - toi lan mo app sau moi hong, voi thong bao "Token sai".
+    """
+    from musicplayer.config import lay_token
+
+    config_cu = load_config(library.paths)
+    assert config_cu["server_token"] == ""
+    cua_so.dat_config(config_cu, library.paths)
+
+    token = lay_token(library.paths)
+    assert token
+
+    cua_so.show()
+    cua_so.closeEvent(QCloseEvent())
+
+    assert load_config(library.paths)["server_token"] == token

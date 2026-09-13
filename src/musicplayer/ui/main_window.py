@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from musicplayer.config import save_config
+from musicplayer.config import load_config, save_config
 from musicplayer.library import Library
 from musicplayer.playback import Playback
 from musicplayer.queue import RepeatMode
@@ -214,8 +214,15 @@ class MainWindow(QMainWindow):
 
         config = getattr(self, "_config", None)
         if config is not None and not config.get("da_bao_thu_gon_khay"):
+            # Doc lai tu dia roi moi ghi, KHONG ghi de bang cai dict dang giu.
+            # Dict nay nap tu luc khoi dong app; tu do toi gio da co nguoi khac
+            # ghi vao config - lay_token() sinh server_token ngay sau do la mot.
+            # Ghi de bang ban cu la xoa sach token, va loi lo ra tan lan mo app
+            # sau voi thong bao "Token sai" chang chi vao dau ca.
+            tren_dia = load_config(self._paths)
+            tren_dia["da_bao_thu_gon_khay"] = True
+            save_config(self._paths, tren_dia)
             config["da_bao_thu_gon_khay"] = True
-            save_config(self._paths, config)
             self.can_bao_thu_gon.emit()
 
         self.hide()
