@@ -1,18 +1,24 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
-    QListWidget,
-    QListWidgetItem,
+    QListView,
     QPushButton,
+    QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
 
 from musicplayer.queue_store import MucHangDoi, TrangThai
+from musicplayer.ui.empty_state import TrangThaiRong
+from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
 
-VAI_TRO_ID = Qt.ItemDataRole.UserRole + 1
+VAI_TRO_MUC = Qt.ItemDataRole.UserRole + 1
+VAI_TRO_PHAN_TRAM = Qt.ItemDataRole.UserRole + 2
+
+NHAN_CHUA_BIET_TEN = "Đang lấy tên…"
 
 
 def mo_ta_trang_thai(muc: MucHangDoi, phan_tram: int | None = None) -> str:
@@ -31,13 +37,95 @@ def mo_ta_trang_thai(muc: MucHangDoi, phan_tram: int | None = None) -> str:
     return chinh
 
 
+def ten_hien_thi(muc: MucHangDoi) -> str:
+    """Bai them tu URL chi co ma video lam ten - khong phai ten that.
+
+    Truoc ban nay hang doi hien thang ma tho jNQXAC9IVRw, va MOI bai them tu
+    extension deu vay.
+
+    Khong goi them API chi de lay ten: them mot lan goi mang co the hong, de
+    doi lay vai giay hien nhan dep hon. Downloader biet ten that khi metadata
+    ve, va dat_muc se hien no luc do.
+    """
+    if not muc.title_hint or muc.title_hint == muc.video_id:
+        return NHAN_CHUA_BIET_TEN
+    return muc.title_hint
+
+
+class _ModelHangDoi(QAbstractListModel):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._muc: list[MucHangDoi] = []
+        self._phan_tram: dict[int, int] = {}
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self._muc)
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid() or not 0 <= index.row() < len(self._muc):
+            return None
+        muc = self._muc[index.row()]
+        if role == VAI_TRO_MUC:
+            return muc
+        if role == VAI_TRO_PHAN_TRAM:
+            return self._phan_tram.get(muc.id)
+        if role == Qt.ItemDataRole.DisplayRole:
+            return f"{ten_hien_thi(muc)} — {mo_ta_trang_thai(muc, self._phan_tram.get(muc.id))}"
+        return None
+
+    def dat_muc(self, danh_sach: list[MucHangDoi]) -> None:
+        self.beginResetModel()
+        self._muc = list(danh_sach)
+        self.endResetModel()
+
+    def dat_tien_trinh(self, muc_id: int, phan_tram: int) -> None:
+        self._phan_tram[muc_id] = phan_tram
+        for hang, muc in enumerate(self._muc):
+            if muc.id == muc_id:
+                self.dataChanged.emit(self.index(hang, 0), self.index(hang, 0))
+                return
+
+    def muc_tai(self, hang: int) -> MucHangDoi | None:
+        if not 0 <= hang < len(self._muc):
+            return None
+        return self._muc[hang]
+
+
+class _DelegateHangDoi(QStyledItemDelegate):
+    def sizeHint(self, option, index) -> QSize:
+        return QSize(0, SO_DO["dong_cao"])
+
+    def paint(self, painter, option, index) -> None:
+        muc = index.data(VAI_TRO_MUC)
+        if muc is None:
+            return
+        phan_tram = index.data(VAI_TRO_PHAN_TRAM)
+        ten = ten_hien_thi(muc)
+        ve_dong(
+            painter,
+            option.rect,
+            DuLieuDong(
+                ten=ten,
+                phu=mo_ta_trang_thai(muc, phan_tram),
+                chu_dau=(ten or "?")[:1].upper(),
+                phan_tram=phan_tram if muc.status == TrangThai.DANG_TAI else None,
+                mau_chu_phai="loi" if muc.status == TrangThai.THAT_BAI else "chu_mo",
+            ),
+            di_qua=bool(option.state & QStyle.StateFlag.State_MouseOver),
+            dang_chon=bool(option.state & QStyle.StateFlag.State_Selected),
+        )
+
+
 class DownloadPanel(QWidget):
     """Muc "Dang tai".
 
     Ban ghi hang doi KHONG phai Track - no co title_hint, status, error_code,
-    attempts, va chua chac co file. Nen dung view rieng, khong dung lai
-    TrackListView; ep hang doi vao khuon Track se phai bia ra thoi luong va
+    attempts, va chua chac co file. Nen dung model rieng, khong dung lai
+    TrackListModel; ep hang doi vao khuon Track se phai bia ra thoi luong va
     duong dan khong ton tai.
+
+    Nhung CACH VE dong thi dung chung voi hai man hinh kia qua row.ve_dong -
+    khac du lieu thi khong co nghia la phai khac hinh hai.
     """
 
     yeu_cau_thu_lai = Signal(int)
@@ -45,22 +133,34 @@ class DownloadPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._muc: list[MucHangDoi] = []
-        self._phan_tram: dict[int, int] = {}
 
-        self.danh_sach = QListWidget()
-        self.nhan_trong = QLabel("Hàng đợi trống.")
-        self.nhan_trong.setObjectName("chu_mo")
+        self._model = _ModelHangDoi()
+        self.danh_sach = QListView()
+        self.danh_sach.setModel(self._model)
+        self.danh_sach.setItemDelegate(_DelegateHangDoi(self))
+        self.danh_sach.setMouseTracking(True)
+        self.danh_sach.setSelectionMode(QListView.SelectionMode.SingleSelection)
+        self.danh_sach.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+
+        self.rong = TrangThaiRong("Hàng đợi trống", "Bài bạn thêm sẽ hiện ở đây")
+        self.chong = QStackedWidget()
+        self.chong.addWidget(self.danh_sach)
+        self.chong.addWidget(self.rong)
+        self.chong.setCurrentWidget(self.rong)
 
         # Nut dat o duoi, tac dong len dong dang chon - khong phai moi dong mot
         # nut. Nut nhung trong tung dong cua QListView rat phien khi ve lai, va
-        # cach chon-roi-bam da dung o SearchDialog nen nguoi dung quen roi.
+        # cach chon-roi-bam da dung o trang Tim nhac nen nguoi dung quen roi.
         self.nut_thu_lai = QPushButton("Thử lại")
         self.nut_xoa = QPushButton("Xoá khỏi danh sách")
+        for nut in (self.nut_thu_lai, self.nut_xoa):
+            nut.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_thu_lai.clicked.connect(self._on_thu_lai)
         self.nut_xoa.clicked.connect(self._on_xoa)
 
         hang_nut = QHBoxLayout()
+        hang_nut.setContentsMargins(0, 0, 0, 0)
+        hang_nut.setSpacing(SO_DO["le_nho"])
         hang_nut.addWidget(self.nut_thu_lai)
         hang_nut.addWidget(self.nut_xoa)
         hang_nut.addStretch(1)
@@ -68,15 +168,22 @@ class DownloadPanel(QWidget):
         goc = QVBoxLayout(self)
         goc.setContentsMargins(0, 0, 0, 0)
         goc.setSpacing(SO_DO["le"])
-        goc.addWidget(self.nhan_trong)
-        goc.addWidget(self.danh_sach, 1)
+        goc.addWidget(self.chong, 1)
         goc.addLayout(hang_nut)
 
+    @property
+    def _muc(self) -> list[MucHangDoi]:
+        return self._model._muc
+
+    def ten_hien_thi(self, muc: MucHangDoi) -> str:
+        return ten_hien_thi(muc)
+
     def _id_dang_chon(self) -> int | None:
-        muc = self.danh_sach.currentItem()
-        if muc is None:
+        index = self.danh_sach.currentIndex()
+        if not index.isValid():
             return None
-        return muc.data(VAI_TRO_ID)
+        muc = index.data(VAI_TRO_MUC)
+        return None if muc is None else muc.id
 
     def _on_thu_lai(self) -> None:
         muc_id = self._id_dang_chon()
@@ -88,22 +195,15 @@ class DownloadPanel(QWidget):
         if muc_id is not None:
             self.yeu_cau_xoa.emit(muc_id)
 
-    def _chu_cho_muc(self, muc: MucHangDoi) -> str:
-        mo_ta = mo_ta_trang_thai(muc, self._phan_tram.get(muc.id))
-        return f"{muc.title_hint} — {mo_ta}"
+    def chu_cho_hang(self, hang: int) -> str:
+        """Dong chu cua mot hang. Chi de test doc duoc cai dang hien ra."""
+        return self._model.data(self._model.index(hang, 0)) or ""
 
     def dat_muc(self, danh_sach: list[MucHangDoi]) -> None:
-        self._muc = list(danh_sach)
-        self.danh_sach.clear()
-        for muc in self._muc:
-            dong = QListWidgetItem(self._chu_cho_muc(muc))
-            dong.setData(VAI_TRO_ID, muc.id)
-            self.danh_sach.addItem(dong)
-        self.nhan_trong.setVisible(not self._muc)
+        self._model.dat_muc(danh_sach)
+        self.chong.setCurrentWidget(
+            self.danh_sach if danh_sach else self.rong
+        )
 
     def dat_tien_trinh(self, muc_id: int, phan_tram: int) -> None:
-        self._phan_tram[muc_id] = phan_tram
-        for hang, muc in enumerate(self._muc):
-            if muc.id == muc_id:
-                self.danh_sach.item(hang).setText(self._chu_cho_muc(muc))
-                return
+        self._model.dat_tien_trinh(muc_id, phan_tram)
