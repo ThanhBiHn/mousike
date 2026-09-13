@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
@@ -10,10 +10,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from musicplayer.config import save_config
 from musicplayer.library import Library
 from musicplayer.playback import Playback
 from musicplayer.queue import RepeatMode
 from musicplayer.ui.covers import BoNhoDemAnhBia
+from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
 from musicplayer.ui.player_bar import PlayerBar
 from musicplayer.ui.style import sinh_qss
 from musicplayer.ui.theme import SO_DO
@@ -28,6 +30,8 @@ class MainWindow(QMainWindow):
     Chi goi xuong Playback, khong tu dau day lai Queue voi Player - neu tu
     noi, ta se co hai ban logic phat nhac lech nhau.
     """
+
+    can_bao_thu_gon = Signal()
 
     def __init__(self, library: Library, playback: Playback, parent=None):
         super().__init__(parent)
@@ -170,6 +174,37 @@ class MainWindow(QMainWindow):
         self.danh_sach.dat_tracks(self._tracks_hien_tai())
         dang = self.playback.queue.current
         self.danh_sach.dat_bai_dang_phat(dang.id if dang else None)
+
+    def dat_config(self, config: dict, paths) -> None:
+        self._config = config
+        self._paths = paths
+
+    def khoi_phuc_hinh_hoc_da_luu(self) -> None:
+        khoi_phuc_hinh_hoc(self, self.library.load_state().window_geometry)
+
+    def closeEvent(self, event) -> None:
+        """Bam X thi an cua so, khong thoat app.
+
+        hide() mot minh da du de go khoi thanh tac vu va giu nguyen hinh hoc -
+        khong can dong cham gi toi co cua so.
+        """
+        # Ghi hinh hoc truoc, roi de playback.save_state() lam phan con lai.
+        # save_state doc window_geometry dang co roi giu nguyen, nen thu tu nay
+        # cho ca hai thu deu moi. Chep tay nam truong cua AppState o day se sot
+        # ngay khi co ai them truong thu sau.
+        cu = self.library.load_state()
+        cu.window_geometry = luu_hinh_hoc(self)
+        self.library.save_state(cu)
+        self.playback.save_state()
+
+        config = getattr(self, "_config", None)
+        if config is not None and not config.get("da_bao_thu_gon_khay"):
+            config["da_bao_thu_gon_khay"] = True
+            save_config(self._paths, config)
+            self.can_bao_thu_gon.emit()
+
+        self.hide()
+        event.ignore()
 
     def _on_them_nhac(self) -> None:
         # Nap muon de cua so mo duoc ke ca khi chua co hop thoai tim kiem.

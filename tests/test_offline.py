@@ -92,3 +92,17 @@ def test_mo_cua_so_khong_cham_mang(library, khong_co_mang, qtbot):
 
     w.danh_sach.yeu_cau_phat.emit(0)
     assert pb.player.state == "playing"
+
+
+def test_bat_khay_he_thong_khong_cham_mang(library, khong_co_mang, qtbot):
+    """Bat khay he thong phai chay duoc ke ca khi mat mang hoan toan."""
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+    from musicplayer.ui.tray import TrayIcon
+
+    khay = TrayIcon()
+    khay.cap_nhat_bai(library.all_tracks()[0])
+    assert "Nơi này có anh" in khay.toolTip()
+    khay.hide()

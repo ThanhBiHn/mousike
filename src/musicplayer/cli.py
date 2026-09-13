@@ -197,23 +197,74 @@ def command_play(library: Library, query: str | None) -> int:
 def command_gui(library: Library, config: dict) -> int:
     import random
 
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
     from musicplayer.playback import Playback
     from musicplayer.player import Player
     from musicplayer.queue import Queue
+    from musicplayer.ui.hotkeys import MediaHotkeys
     from musicplayer.ui.main_window import MainWindow
+    from musicplayer.ui.tray import TrayIcon
 
     app = QApplication.instance() or QApplication([])
+    # Bat buoc: thieu dong nay thi app chet ngay khi bam X va toan bo phan
+    # chay nen thanh vo nghia.
+    app.setQuitOnLastWindowClosed(False)
+
     playback = Playback(
         library, Player(), Queue(library.all_tracks(), rng=random.Random())
     )
     playback.restore_state()
 
     cua_so = MainWindow(library, playback)
+    cua_so.dat_config(config, library.paths)
+    cua_so.khoi_phuc_hinh_hoc_da_luu()
+
+    khay = TrayIcon()
+    khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
+    khay.yeu_cau_bai_sau.connect(playback.next)
+    khay.yeu_cau_bai_truoc.connect(playback.previous)
+    khay.yeu_cau_hien_cua_so.connect(cua_so.show)
+    khay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
+    khay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
+    playback.track_changed.connect(khay.cap_nhat_bai)
+    playback.state_changed.connect(khay.cap_nhat_trang_thai)
+    khay.show()
+
+    def bao_thu_gon():
+        if QSystemTrayIcon.supportsMessages():
+            khay.showMessage(
+                "MusicPlayer",
+                "App vẫn đang chạy dưới khay hệ thống.",
+                khay.icon(),
+                4000,
+            )
+
+    cua_so.can_bao_thu_gon.connect(bao_thu_gon)
+
+    phim = None
+    if config.get("global_media_keys", True):
+        phim = MediaHotkeys()
+        if phim.bat_dau():
+            app.installNativeEventFilter(phim)
+            phim.phat_dung.connect(playback.toggle_pause)
+            phim.bai_sau.connect(playback.next)
+            phim.bai_truoc.connect(playback.previous)
+
+    def thoat():
+        playback.save_state()
+        if phim is not None:
+            phim.dung()
+        khay.hide()
+        app.quit()
+
+    khay.yeu_cau_thoat.connect(thoat)
+
     cua_so.show()
     ma = app.exec()
     playback.save_state()
+    if phim is not None:
+        phim.dung()
     return ma
 
 
