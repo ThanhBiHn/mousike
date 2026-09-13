@@ -2037,3 +2037,56 @@ git commit -m "feat: doi ten san pham thanh Mousike, icon exe, di tru APPDATA"
 **Nhất quán kiểu.** `DuLieuDong` định nghĩa ở Task 4 và dùng nguyên tên trường đó ở Task 6 và Task 7. `nhan()` của `icons.py` định nghĩa ở Task 2, import dưới bí danh `nhan_icon` ở Task 5 và Task 6 để không đè lên biến `nhan` vốn hay dùng làm tên nhãn trong dự án này.
 
 **Một mâu thuẫn đã sửa.** Task 6 Bước 3 ban đầu ghép glyph MDL2 với chữ thường trong một `QPushButton`; `Segoe UI` không có glyph MDL2 nên sẽ ra ô vuông. Đã đổi thành nút chỉ có chữ.
+
+
+---
+
+## Thực tế khác kế hoạch ở đâu
+
+Ghi lại để lần sau đỡ vấp, không phải để biện minh.
+
+**Kế hoạch thiếu hẳn một task: dựng lại thanh bên.** QSS mới đổi selector từ
+`QListWidget#sidebar` sang `QWidget#sidebar` + `QPushButton#muc_sidebar`, nhưng
+không task nào dựng widget khớp với selector đó. Hậu quả: sau Task 1 thanh bên
+mất sạch kiểu dáng, và chỉ lộ ra khi chụp ảnh. Đã thêm `ui/sidebar.py` vào
+Task 7.
+
+**Task 8 phải làm trước Task 7.** `SearchPage` cần `TrangThaiRong`, nên làm
+theo thứ tự trong kế hoạch sẽ phải viết tạm một trạng thái rỗng rồi thay.
+
+**Sáu lỗi chỉ lộ khi chạy thật, không test nào bắt được:**
+
+1. **QSS đè lên `setFont`.** Chữ trong nút vẫn đúng là glyph MDL2 nhưng luật
+   `QWidget { font-family: "Segoe UI" }` đè lên font đặt bằng `setFont`, nên
+   glyph vùng dùng riêng vẽ ra ô vuông rỗng. Mọi test của Task 5 đều xanh vì
+   chúng so `text()` với `icons.nhan()` ở cả hai vế — mà `text()` thì đúng.
+   Sửa: font biểu tượng đi qua QSS.
+2. **`QLabel` con tô nền đè lên nền nút.** Luật `QWidget` đặt
+   `background-color` cho mọi widget kể cả `QLabel`, nên nhãn trong nút thanh
+   bên vẽ một ô tối hình chữ nhật quanh chữ. Sửa: `QLabel` trong suốt.
+3. **`max-width` của QSS áp lên vùng nội dung, không lên widget.** Nút phát ra
+   62×52 thay vì 38×38 vì `padding` của luật `QPushButton` chung cộng thêm
+   vào, và bo góc 19px trên hộp đó thành hình chữ nhật bo tròn.
+4. **`SearchPage` dựng `YouTubeSource` ngay trong `__init__`** nên cửa sổ chính
+   gọi mạng lúc mở. Cả bộ test dừng 94 giây rồi đỏ hàng loạt với
+   `google.auth.exceptions`. Sửa: nguồn dựng ở lần tìm đầu tiên, trên luồng nền.
+5. **Luồng tìm dựng ngay trong `__init__`** nên mỗi cửa sổ để lại một `QThread`
+   không ai dừng; một test dựng hai `MainWindow` treo vĩnh viễn. Sửa: luồng
+   cũng dựng muộn.
+6. **Import nạp muộn trong thân hàm là điểm mù của cả bộ test.**
+   `cli.py` giữ `from musicplayer.ui.search_dialog import _tao_source_that`
+   trong thân `command_gui`. 447 test xanh, mà bản đóng gói sập ngay khi mở với
+   `No module named 'musicplayer.ui.search_dialog'`. Đã thêm
+   `tests/test_import_hop_le.py` quét `ast` mọi import trong `src/` và khẳng
+   định mô đun tồn tại — 89 import được canh.
+
+**Một phép canh từng chết mà không ai biết.** `test_moi_ma_deu_co_trong_font`
+hỏi `QFontDatabase`, nhưng nhiều module test đặt `QT_QPA_PLATFORM=offscreen`
+lúc import và pytest import mọi module lúc thu thập — nên cả bộ test chạy
+offscreen, nơi `QFontDatabase` trả về 0 họ chữ. Chạy riêng file đó thì test
+chạy và đạt; chạy cả bộ thì nó bị bỏ qua im lặng. Sửa: đọc thẳng
+`segmdl2.ttf` bằng `QRawFont`.
+
+**Bề rộng tối thiểu của cửa sổ tăng lên 719px** sau khi thanh bên rộng thêm
+30px, làm mất khả năng snap nửa màn hình 1366. Dựng lại thanh phát kéo nó
+xuống dưới 683px. Có test canh.
