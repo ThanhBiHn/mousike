@@ -1,5 +1,7 @@
 import argparse
+import logging
 import sys
+import threading
 from pathlib import Path
 
 from musicplayer.config import load_config
@@ -261,6 +263,23 @@ def command_gui(library: Library, config: dict) -> int:
     )
     cua_so.dat_download_manager(tai_ve)
     tai_ve.bat_dau()
+
+    # Kiem ban yt-dlp moi o luong nen. Ban tai ve chi dung tu lan mo app sau:
+    # yt-dlp da nap vao bo nho roi, doi nua chung la cach chac chan nhat de
+    # hong kho hieu.
+    def kiem_ytdlp():
+        from musicplayer.ytdlp_update import kiem_va_cap_nhat
+
+        moi = kiem_va_cap_nhat(library.paths)
+        if moi:
+            logging.getLogger("musicplayer").info(
+                "Da tai yt-dlp %s, se dung tu lan mo sau", moi
+            )
+
+    # threading.Thread chu khong phai QThread: cong viec nay chi cham file va
+    # mang, khong cham Qt hay SQLite. Gan de len QThread.run la mot cach hack
+    # khong dang tin vi run() la ham ao ben C++.
+    threading.Thread(target=kiem_ytdlp, daemon=True, name="ytdlp-update").start()
 
     khay = TrayIcon()
     khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
