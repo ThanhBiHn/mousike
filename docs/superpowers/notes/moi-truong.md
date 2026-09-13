@@ -218,3 +218,50 @@ ra sau do va cham vao ket noi da dong.
 Regex doc video_id tu ten file ban dau dat nguong 5 ky tu. Nhu vay se nhan
 nham "[remix]" hay "[live2024]" la video ID. Video ID cua YouTube luon dai
 dung 11 nen da siet lai.
+
+---
+
+## Ke hoach 3b chay thu
+
+Ngay: 2026-09-13. 329 test dat.
+
+Goi HTTP that vao LocalServer bang token that, giong het cach service worker
+cua extension se goi:
+
+| Yeu cau | Ket qua |
+|---|---|
+| GET /ping | 200 |
+| POST /add dung token | 202 |
+| POST /add sai token | 403 |
+| POST /add Origin chrome-extension:// | 202 |
+| POST /add Origin la | 403 |
+| Tin hieu toi duoc luong chinh | co |
+| Log co chuoi AIza | khong |
+
+ClipboardWatcher chay dung voi QClipboard that: dataChanged ban mot lan va
+yeu_cau_hoi phat dung video ID.
+
+### Cai bay rieng cua Windows: SO_REUSEADDR
+
+http.server mac dinh bat allow_reuse_address. Tren Unix co do chi cho dung
+lai cong con dong o TIME_WAIT, nhung **tren Windows no cho phep bind DE LEN
+mot cong dang co nguoi dung**. Hau qua: mo app lan hai se bind thanh cong len
+cung cong 47823, va yeu cau cua extension roi vao ban sao nao khong doan
+duoc. Da tat co do trong lop _MayChu.
+
+### Mot bao dong gia cua chinh kich ban thu
+
+Kich ban thu dau tien bao ClipboardWatcher hong. Thuc te no chay tot - loi la
+o kich ban: no tao ClipboardWatcher SAU khi app.exec() da thoat, luc do vong
+lap su kien khong con o trang thai binh thuong. Kiem rieng bang mot phep do
+nho thi ra ngay.
+
+### Chua kiem chung duoc bang may
+
+Extension trong Chrome that. Can cai thu cong qua che do nha phat trien, dan
+token, roi bam nut tren trang YouTube. Rui ro lon nhat la Private Network
+Access - da phong bang hai lop (goi tu service worker, va server tra du header
+PNA) nhung chi thu that moi biet.
+
+Node da co san tu 2a nen kiem duoc cu phap ba file JS bang node --check.
+Khong thay duoc test that, nhung bat duoc loi go.
