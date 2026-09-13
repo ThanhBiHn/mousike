@@ -31,7 +31,31 @@ def chay(lenh: list[str], ten: str) -> bool:
     return True
 
 
+def dang_chay() -> list:
+    """Ban dong goi dang chay se giu file trong dist/ va lam build hong.
+
+    Loi that PyInstaller nem ra la PermissionError WinError 32 ve
+    data/logs/app.log - chang chi vao dau ca. Bat o day de bao cho ro.
+    """
+    import subprocess
+
+    try:
+        ra = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq MusicPlayer.exe", "/NH"],
+            capture_output=True,
+            text=True,
+        ).stdout
+    except OSError:
+        return []
+    return [d for d in ra.splitlines() if "MusicPlayer.exe" in d]
+
+
 def main() -> int:
+    if dang_chay():
+        print("MusicPlayer.exe dang chay - dong no lai roi build.")
+        print("Khong dong thi PyInstaller bao PermissionError ve app.log.")
+        return 1
+
     thieu = [t for t in CAN_CO if not (GOC / t).exists()]
     if thieu:
         for t in thieu:

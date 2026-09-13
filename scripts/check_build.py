@@ -53,9 +53,18 @@ def co_mo_dun(mo_dun: set, ten: str, nhan: str) -> bool:
 
 
 def khong_lot_du_lieu_rieng() -> bool:
-    """data/ chua khoa API va token. Lot vao goi la phat tan ra ngoai."""
-    lot = [t for t in RA.rglob("config.json") if "extension" not in t.parts]
-    lot += list(RA.rglob("db.sqlite3"))
+    """data/ chua khoa API va token. Lot vao goi la phat tan ra ngoai.
+
+    Chi soi _internal/ - do la phan PyInstaller dong goi. Thu muc data/ canh
+    exe la cua nguoi dung va dung ra phai co sau lan chay dau; quet ca no thi
+    moi ban da dung mot lan deu bi bao nham.
+    """
+    noi_bo = RA / "_internal"
+    if not noi_bo.is_dir():
+        print("Khong lot data rieng: KHONG CO _internal")
+        return False
+    lot = [t for t in noi_bo.rglob("config.json") if "extension" not in t.parts]
+    lot += list(noi_bo.rglob("db.sqlite3"))
     print(f"Khong lot data rieng: {'OK' if not lot else 'CO LOT'}")
     for t in lot:
         print(f"  {t.relative_to(RA)}")
