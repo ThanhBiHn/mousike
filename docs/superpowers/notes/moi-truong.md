@@ -265,3 +265,25 @@ PNA) nhung chi thu that moi biet.
 
 Node da co san tu 2a nen kiem duoc cu phap ba file JS bang node --check.
 Khong thay duoc test that, nhung bat duoc loi go.
+
+### Vi sao nut khong hien tren YouTube (ban dau tien)
+
+Trang YouTube co **HAI phan tu cung id `top-level-buttons-computed`**:
+
+| | kich thuoc | ghi chu |
+|---|---|---|
+| Cai querySelector tra ve | 0x0 | an, khong ai nhin thay |
+| Cai chua nut Like that, trong ytd-watch-metadata | 249x40 | cai dung |
+
+`querySelector` luon lay cai DAU TIEN theo thu tu DOM, ma cai do lai la cai an.
+Nen nut duoc chen vao DOM that su nhung kich thuoc 0x0 - "co ma khong hien".
+
+Hai gia thuyet sai da loai truoc khi tim ra:
+- "Bo chon CSS sai" - khong, ca hai bo chon chinh deu tim thay phan tu
+- "Manifest thieu www" - khong, hostname that la www.youtube.com
+
+Cach sua: quet `querySelectorAll` roi chon phan tu dau tien co
+getBoundingClientRect() khac 0. Cach nay chiu duoc ca id trung lan bo cuc doi.
+
+Da kiem chung bang cach chay dung doan code do tren trang YouTube that: nut
+hien ra 147x31, va goi chen() lan hai khong tao nut trung.

@@ -12,6 +12,32 @@ const NHAN_LOI = {
   khong_ket_noi_duoc: "App chưa chạy"
 };
 
+// Thu tu uu tien cac cho co the chen nut.
+const BO_CHON = [
+  "ytd-watch-metadata #top-level-buttons-computed",
+  "#top-level-buttons-computed",
+  "ytd-watch-metadata #actions-inner",
+  "#actions-inner",
+  "ytmusic-player-bar"
+];
+
+function timNeo() {
+  // Phai quet TAT CA phan tu khop roi chon cai co kich thuoc that, KHONG dung
+  // querySelector.
+  //
+  // Ly do: trang YouTube co HAI phan tu cung id "top-level-buttons-computed".
+  // querySelector luon tra ve cai dau tien theo thu tu DOM, ma cai do lai la
+  // cai an (0x0). Chen vao do thi nut nam trong DOM nhung khong ai nhin thay
+  // - dung loi da lam nut khong hien o ban dau tien.
+  for (const bc of BO_CHON) {
+    for (const el of document.querySelectorAll(bc)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+  }
+  return null;
+}
+
 function taoNut() {
   const nut = document.createElement("button");
   nut.id = ID_NUT;
@@ -44,16 +70,20 @@ function taoNut() {
 }
 
 function chen() {
-  if (document.getElementById(ID_NUT)) return;
-  // YouTube doi bo cuc thuong xuyen nen thu vai cho. Khong tim thay thi thoi,
-  // khong nem loi ra console - day la loai hong phai chap nhan, cung loai voi
-  // viec yt-dlp hong theo dot.
-  const cho =
-    document.querySelector("#top-level-buttons-computed") ||
-    document.querySelector("#actions #menu") ||
-    document.querySelector("ytmusic-player-bar");
-  if (!cho) return;
-  cho.appendChild(taoNut());
+  const cu = document.getElementById(ID_NUT);
+  // Neu nut cu con do nhung da bi YouTube go khoi bo cuc thi bo di, chen lai.
+  if (cu) {
+    const r = cu.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return;
+    cu.remove();
+  }
+  // YouTube doi bo cuc thuong xuyen. Khong tim thay thi thoi, khong nem loi ra
+  // console - day la loai hong phai chap nhan, cung loai voi viec yt-dlp hong
+  // theo dot.
+  const neo = timNeo();
+  if (!neo) return;
+  neo.appendChild(taoNut());
+  console.debug("[MusicPlayer] da chen nut vao", neo.id || neo.tagName);
 }
 
 chen();
