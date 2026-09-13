@@ -169,3 +169,47 @@ def test_di_tru_giu_nguyen_du_lieu_cu(tmp_path):
     assert len(tracks) == 1
     assert tracks[0].title == "Bai cu"
     assert tracks[0].last_played_at is None
+
+
+def test_play_tracks_thay_hang_doi_va_phat_dung_bai(playback, library):
+    """Danh sach dang hien tro thanh hang doi.
+
+    Khong co ham nay thi chi so DONG tren man hinh bi dung lam chi so trong
+    HANG DOI, nen loc thu vien roi bam dup se phat sai bai.
+    """
+    tracks = library.all_tracks()
+    con_lai = [tracks[2]]
+    nhan = []
+    playback.track_changed.connect(lambda t: nhan.append(t))
+
+    playback.play_tracks(con_lai, 0)
+    assert playback.queue.current.id == tracks[2].id
+    assert len(playback.queue.tracks) == 1
+    assert nhan[-1].id == tracks[2].id
+
+
+def test_play_tracks_nhan_duoc_bai_moi_them_sau_khi_mo_app(playback, library):
+    """Bai tai ve sau khi mo cua so cung phai vao duoc hang doi."""
+    from musicplayer.library import NewTrack
+
+    library.add(
+        NewTrack(
+            video_id="moi",
+            title="Bai moi",
+            artist="Ca si",
+            duration_sec=200,
+            file_path="Ca si/Bai moi [moi].m4a",
+            cover_path=None,
+            source="search",
+        )
+    )
+    tat_ca = library.all_tracks()
+    assert len(tat_ca) == 4
+    playback.play_tracks(tat_ca, 0)
+    assert len(playback.queue.tracks) == 4
+
+
+def test_play_tracks_danh_sach_rong_thi_dung(playback):
+    playback.play_current()
+    playback.play_tracks([], 0)
+    assert playback.player.state == "stopped"

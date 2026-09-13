@@ -155,3 +155,42 @@ def test_tat_ngau_nhien_thi_ve_thu_tu_goc_va_giu_bai_dang_phat():
     q.set_shuffle(False)
     assert q.current is dang_nghe
     assert q.current_index == dang_nghe.id
+
+
+def test_thay_ca_danh_sach_va_nhay_toi_dung_bai():
+    q = Queue(make_tracks(3))
+    moi = make_tracks(5)
+    assert q.dat_tracks(moi, 3).title == "Bai 3"
+    assert q.current_index == 3
+    assert len(q.tracks) == 5
+
+
+def test_thay_danh_sach_giu_nguyen_che_do_lap():
+    q = Queue(make_tracks(3))
+    q.set_repeat(RepeatMode.ALL)
+    q.dat_tracks(make_tracks(5), 0)
+    assert q.repeat == RepeatMode.ALL
+
+
+def test_thay_danh_sach_giu_nguyen_che_do_ngau_nhien():
+    q = Queue(make_tracks(10), rng=random.Random(5))
+    q.set_shuffle(True)
+    q.dat_tracks(make_tracks(10), 0)
+    assert q.shuffle is True
+    # Van di qua du moi bai, khong lap lai
+    da_qua = [q.current.title]
+    for _ in range(9):
+        da_qua.append(q.next().title)
+    assert len(set(da_qua)) == 10
+
+
+def test_thay_bang_danh_sach_rong_khong_no():
+    q = Queue(make_tracks(3))
+    assert q.dat_tracks([], 0) is None
+    assert q.current is None
+    assert q.current_index == -1
+
+
+def test_thay_danh_sach_voi_chi_so_ngoai_khoang_thi_ve_bai_dau():
+    q = Queue(make_tracks(3))
+    assert q.dat_tracks(make_tracks(2), 99).title == "Bai 0"

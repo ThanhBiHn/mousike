@@ -1,0 +1,171 @@
+import os
+import random
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+from musicplayer.library import Library, NewTrack  # noqa: E402
+from musicplayer.paths import resolve_paths  # noqa: E402
+from musicplayer.playback import Playback  # noqa: E402
+from musicplayer.queue import Queue, RepeatMode  # noqa: E402
+from musicplayer.ui.main_window import MainWindow  # noqa: E402
+from musicplayer.ui.theme import MAU  # noqa: E402
+from tests.fakes import PlayerGia  # noqa: E402
+
+
+@pytest.fixture
+def library(tmp_path):
+    (tmp_path / "data").mkdir()
+    lib = Library(resolve_paths(tmp_path))
+    for i in range(3):
+        lib.add(
+            NewTrack(
+                video_id=f"vid{i}",
+                title=f"Bai {i}",
+                artist="Ca si",
+                duration_sec=200,
+                file_path=f"Ca si/Bai {i} [vid{i}].m4a",
+                cover_path=None,
+                source="search",
+            )
+        )
+    return lib
+
+
+@pytest.fixture
+def cua_so(qtbot, library):
+    pb = Playback(
+        library, PlayerGia(), Queue(library.all_tracks(), rng=random.Random(1))
+    )
+    w = MainWindow(library, pb)
+    qtbot.addWidget(w)
+    return w
+
+
+def test_hien_du_so_bai(cua_so):
+    assert cua_so.danh_sach.model().rowCount() == 3
+
+
+def test_loc_thu_vien_bang_o_tim(cua_so):
+    cua_so.o_tim.setText("Bai 1")
+    assert cua_so.danh_sach.model().rowCount() == 1
+
+
+def test_loc_khong_dau_van_ra(cua_so):
+    cua_so.o_tim.setText("ca si")
+    assert cua_so.danh_sach.model().rowCount() == 3
+
+
+def test_xoa_o_tim_thi_hien_lai_het(cua_so):
+    cua_so.o_tim.setText("Bai 1")
+    cua_so.o_tim.setText("")
+    assert cua_so.danh_sach.model().rowCount() == 3
+
+
+def test_bam_dup_thi_phat_dung_bai(cua_so):
+    # all_tracks() sap theo added_at DESC nen khong duoc gia dinh thu tu them.
+    mong_doi = cua_so.danh_sach.track_tai(2)
+    cua_so.danh_sach.yeu_cau_phat.emit(2)
+    assert cua_so.playback.queue.current.id == mong_doi.id
+    assert cua_so.playback.player.state == "playing"
+
+
+def test_loc_roi_bam_dup_phat_dung_bai_vua_bam(cua_so):
+    """Loi that: chi so DONG tren man hinh bi dung lam chi so trong HANG DOI."""
+    cua_so.o_tim.setText("Bai 0")
+    assert cua_so.danh_sach.model().rowCount() == 1
+    mong_doi = cua_so.danh_sach.track_tai(0)
+    cua_so.danh_sach.yeu_cau_phat.emit(0)
+    assert cua_so.playback.queue.current.id == mong_doi.id
+    assert cua_so.playback.queue.current.title == "Bai 0"
+
+
+def test_bai_them_sau_khi_mo_cua_so_van_phat_duoc(cua_so, library):
+    """Bai tai ve luc app dang chay phai vao duoc hang doi."""
+    from musicplayer.library import NewTrack
+
+    library.add(
+        NewTrack(
+            video_id="moi",
+            title="Bai moi",
+            artist="Ca si",
+            duration_sec=200,
+            file_path="Ca si/Bai moi [moi].m4a",
+            cover_path=None,
+            source="search",
+        )
+    )
+    cua_so.nap_lai_danh_sach()
+    assert cua_so.danh_sach.model().rowCount() == 4
+
+    dong = next(
+        i
+        for i in range(4)
+        if cua_so.danh_sach.track_tai(i).title == "Bai moi"
+    )
+    cua_so.danh_sach.yeu_cau_phat.emit(dong)
+    assert cua_so.playback.queue.current.title == "Bai moi"
+
+
+def test_doi_bai_thi_thanh_duoi_cap_nhat(cua_so):
+    cua_so.playback.play_index(1)
+    assert "Bai 1" in cua_so.thanh_duoi.nhan_ten.text()
+
+
+def test_doi_bai_thi_danh_sach_danh_dau_dung(cua_so):
+    cua_so.playback.play_index(1)
+    dang = cua_so.playback.queue.current
+    assert cua_so.danh_sach.model().id_dang_phat() == dang.id
+
+
+def test_muc_nghe_gan_day_rong_luc_dau(cua_so):
+    cua_so.doi_muc("gan_day")
+    assert cua_so.danh_sach.model().rowCount() == 0
+
+
+def test_muc_nghe_gan_day_hien_bai_da_nghe(cua_so, library):
+    library.mark_played(library.all_tracks()[0].id)
+    cua_so.doi_muc("gan_day")
+    assert cua_so.danh_sach.model().rowCount() == 1
+
+
+def test_bam_phat_dung_tren_thanh_duoi(cua_so):
+    cua_so.playback.play_index(0)
+    cua_so.thanh_duoi.nut_phat.click()
+    assert cua_so.playback.player.state == "paused"
+
+
+def test_thanh_duoi_tua_duoc(cua_so):
+    cua_so.playback.play_index(0)
+    cua_so.thanh_duoi.yeu_cau_tua.emit(30000)
+    assert cua_so.playback.player.position_ms == 30000
+
+
+def test_nut_bai_sau_tren_thanh_duoi(cua_so):
+    cua_so.playback.play_index(0)
+    cua_so.thanh_duoi.nut_sau.click()
+    assert cua_so.playback.queue.current.title == "Bai 1"
+
+
+def test_nut_lap_doi_vong_ba_che_do(cua_so):
+    assert cua_so.playback.queue.repeat == RepeatMode.OFF
+    cua_so.thanh_duoi.nut_lap.click()
+    assert cua_so.playback.queue.repeat == RepeatMode.ALL
+    cua_so.thanh_duoi.nut_lap.click()
+    assert cua_so.playback.queue.repeat == RepeatMode.ONE
+    cua_so.thanh_duoi.nut_lap.click()
+    assert cua_so.playback.queue.repeat == RepeatMode.OFF
+
+
+def test_nut_ngau_nhien_bat_tat(cua_so):
+    cua_so.thanh_duoi.nut_ngau_nhien.click()
+    assert cua_so.playback.queue.shuffle is True
+
+
+def test_qss_duoc_gan_vao_cua_so(cua_so):
+    assert MAU["nhan"] in cua_so.styleSheet()
+
+
+def test_sidebar_co_dung_hai_muc(cua_so):
+    assert cua_so.sidebar.count() == 2

@@ -84,6 +84,15 @@ class Playback(QObject):
             return
         self.play_current()
 
+    def play_tracks(self, tracks: list, index: int = 0) -> None:
+        """Thay ca hang doi bang danh sach dua vao roi phat bai thu index.
+
+        Giao dien dung ham nay chu khong dung play_index: chi so DONG tren man
+        hinh khong phai chi so trong HANG DOI. Loc thu vien roi bam dup, hoac
+        bam mot bai vua tai ve, se phat sai bai neu lan lon hai thu do.
+        """
+        self._phat_bai(self.queue.dat_tracks(tracks, index))
+
     def toggle_pause(self) -> None:
         if self.player.state == "playing":
             self.player.pause()

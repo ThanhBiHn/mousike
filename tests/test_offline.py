@@ -71,3 +71,24 @@ def test_phat_nhac_khong_cham_mang(library, khong_co_mang):
     playback.player.gia_lap_het_bai()
     playback.save_state()
     assert library.load_state().current_track_id is not None
+
+
+def test_mo_cua_so_khong_cham_mang(library, khong_co_mang, qtbot):
+    """Mo giao dien phai chay duoc ke ca khi mat mang hoan toan."""
+    import os
+    import random
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+    from musicplayer.playback import Playback
+    from musicplayer.queue import Queue
+    from musicplayer.ui.main_window import MainWindow
+    from tests.fakes import PlayerGia
+
+    pb = Playback(library, PlayerGia(), Queue(library.all_tracks(), rng=random.Random(1)))
+    w = MainWindow(library, pb)
+    qtbot.addWidget(w)
+    assert w.danh_sach.model().rowCount() == 1
+
+    w.danh_sach.yeu_cau_phat.emit(0)
+    assert pb.player.state == "playing"

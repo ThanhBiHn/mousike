@@ -194,6 +194,29 @@ def command_play(library: Library, query: str | None) -> int:
     return 0
 
 
+def command_gui(library: Library, config: dict) -> int:
+    import random
+
+    from PySide6.QtWidgets import QApplication
+
+    from musicplayer.playback import Playback
+    from musicplayer.player import Player
+    from musicplayer.queue import Queue
+    from musicplayer.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    playback = Playback(
+        library, Player(), Queue(library.all_tracks(), rng=random.Random())
+    )
+    playback.restore_state()
+
+    cua_so = MainWindow(library, playback)
+    cua_so.show()
+    ma = app.exec()
+    playback.save_state()
+    return ma
+
+
 def main(argv: list[str] | None = None) -> int:
     # Console Windows mac dinh la cp1252, in tieng Viet se no UnicodeEncodeError.
     for stream in (sys.stdout, sys.stderr):
@@ -209,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     find_parser.add_argument("query", nargs="+")
     play_parser = sub.add_parser("play", help="Phat nhac")
     play_parser.add_argument("query", nargs="*")
+    sub.add_parser("gui", help="Mo giao dien")
 
     args = parser.parse_args(argv)
     paths = resolve_paths(Path("."))
@@ -221,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_find(library, " ".join(args.query))
     if args.command == "play":
         return command_play(library, " ".join(args.query) or None)
+    if args.command == "gui":
+        return command_gui(library, config)
 
     if not config["youtube_api_key"]:
         print(f"Chua co khoa API. Dien vao {paths.config_path}")

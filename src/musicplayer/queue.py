@@ -71,6 +71,34 @@ class Queue:
             self._order = list(range(len(self._tracks)))
             self._pos = dang_nghe
 
+    def dat_tracks(self, tracks: list[Track], index: int = 0) -> Track | None:
+        """Thay ca danh sach bai, nhay toi bai thu index. Giu che do lap va
+        ngau nhien.
+
+        Dung khi danh sach dang hien tren man hinh tro thanh hang doi. Khong co
+        ham nay thi chi so DONG tren man hinh bi dung lam chi so trong HANG DOI
+        - hai khong gian chi so khac nhau - nen loc thu vien roi bam dup se
+        phat sai bai, va bai moi tai ve khong vao duoc hang doi.
+        """
+        self._tracks = list(tracks)
+        self._order = list(range(len(self._tracks)))
+        if not self._tracks:
+            self._pos = -1
+            return None
+
+        if not 0 <= index < len(self._tracks):
+            index = 0
+
+        if self._shuffle:
+            self._rng.shuffle(self._order)
+            # Dua bai vua chon ve dau hoan vi, giong het set_shuffle.
+            vi_tri = self._order.index(index)
+            self._order[0], self._order[vi_tri] = self._order[vi_tri], self._order[0]
+            self._pos = 0
+        else:
+            self._pos = self._order.index(index)
+        return self.current
+
     def jump_to(self, index: int) -> Track | None:
         if not self._tracks or not 0 <= index < len(self._tracks):
             return None
