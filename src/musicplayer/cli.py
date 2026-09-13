@@ -367,11 +367,25 @@ def command_gui(library: Library, config: dict) -> int:
     phim = None
     if config.get("global_media_keys", True):
         phim = MediaHotkeys()
-        if phim.bat_dau():
+        da_dang_ky = phim.bat_dau()
+        # Ghi nhat ky: mot app khac chiem phim tu truoc thi RegisterHotKey that
+        # bai IM LANG, va nguoi dung chi thay "bam phim media khong an gi" ma
+        # khong co manh moi nao de lan ra.
+        thieu = [t for t in ("phat_dung", "bai_truoc", "bai_sau") if t not in da_dang_ky]
+        logging.getLogger("musicplayer.hotkeys").info(
+            "Phim media dang ky duoc: %s%s",
+            ", ".join(da_dang_ky) or "khong phim nao",
+            f" | app khac dang chiem: {', '.join(thieu)}" if thieu else "",
+        )
+        if da_dang_ky:
             app.installNativeEventFilter(phim)
             phim.phat_dung.connect(playback.toggle_pause)
             phim.bai_sau.connect(playback.next)
             phim.bai_truoc.connect(playback.previous)
+    else:
+        logging.getLogger("musicplayer.hotkeys").info(
+            "Phim media tat trong cau hinh"
+        )
 
     def thoat():
         playback.save_state()
