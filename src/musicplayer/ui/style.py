@@ -15,6 +15,13 @@ QWidget#sidebar {{
     border-right: 1px solid {vien};
 }}
 
+QLabel {{
+    /* Luat QWidget o tren dat background-color cho MOI widget, ke ca QLabel.
+       Nhan con ben trong mot nut se to nen `nen` de len nen cua nut va hien ra
+       thanh mot o toi hinh chu nhat. Da do that o muc thanh ben dang chon. */
+    background-color: transparent;
+}}
+
 QLabel#ten_app {{
     font-size: {lon}px;
     font-weight: 600;

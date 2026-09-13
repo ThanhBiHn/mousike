@@ -70,3 +70,34 @@ def test_rong_dung_so_do(thanh):
 def test_co_dau_mousike_va_ten_app(thanh):
     assert thanh.nhan_ten_app.text() == "Mousike"
     assert not thanh.nhan_logo.pixmap().isNull()
+
+
+def test_muc_dang_chon_khong_co_o_toi_quanh_chu(qtbot):
+    """QWidget { background-color } trong QSS ap ca len QLabel con.
+
+    Nhan trong nut se to nen `nen` de len nen `nen_chon` cua nut va hien ra
+    thanh mot o toi hinh chu nhat quanh chu. Chi nhin anh chup moi thay.
+    """
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    from musicplayer.ui.style import sinh_qss
+
+    goc = QWidget()
+    qtbot.addWidget(goc)
+    thanh = Sidebar()
+    QVBoxLayout(goc).addWidget(thanh)
+    goc.setStyleSheet(sinh_qss())
+    goc.resize(SO_DO["sidebar_rong"], 300)
+    goc.show()
+
+    nut = thanh._nut["tat_ca"]
+    anh = nut.grab().toImage()
+    nen = QColor(MAU["nen"])
+    lac = [
+        (x, y)
+        for x in range(0, anh.width(), 2)
+        for y in range(0, anh.height(), 2)
+        if anh.pixelColor(x, y) == nen
+    ]
+    assert lac == [], f"co {len(lac)} diem mau nen lot vao muc dang chon"
