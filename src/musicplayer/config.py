@@ -9,6 +9,11 @@ DEFAULTS = {
     # yt-dlp da bo ho tro trich xuat YouTube khi khong co JS runtime, va mac dinh
     # chi bat deno. De o day de doi duoc ma khong phai build lai, giong player_clients.
     "js_runtimes": ["node", "deno", "bun"],
+    # RegisterHotKey chiem phim media doc quyen toan may: khi app nay chay,
+    # bam play/pause se khong toi duoc Spotify hay trinh duyet nua. Dat false
+    # roi mo lai app la tra phim ve cho cac app khac.
+    "global_media_keys": True,
+    "da_bao_thu_gon_khay": False,
 }
 
 
@@ -21,3 +26,9 @@ def load_config(paths: AppPaths) -> dict:
             json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
         )
     return config
+
+
+def save_config(paths: AppPaths, config: dict) -> None:
+    paths.config_path.write_text(
+        json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
