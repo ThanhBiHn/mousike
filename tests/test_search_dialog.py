@@ -130,7 +130,7 @@ def test_bai_da_co_thi_bao_chu_khong_tai_lai(hop, qtbot, library):
         hop.nut_tai.click()
 
     hop.nut_tai.click()
-    assert "da co" in hop.nhan_trang_thai.text().lower()
+    assert "đã có" in hop.nhan_trang_thai.text().lower()
 
 
 def test_build_ydl_opts_nhan_progress_hooks(tmp_path):

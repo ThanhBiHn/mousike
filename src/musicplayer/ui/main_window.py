@@ -44,8 +44,8 @@ class MainWindow(QMainWindow):
         self.sidebar.setObjectName("sidebar")
         self.sidebar.setFixedWidth(SO_DO["sidebar_rong"])
         for ten_hien, khoa in (
-            ("Tat ca bai hat", "tat_ca"),
-            ("Nghe gan day", "gan_day"),
+            ("Tất cả bài hát", "tat_ca"),
+            ("Nghe gần đây", "gan_day"),
         ):
             muc = QListWidgetItem(ten_hien)
             muc.setData(Qt.ItemDataRole.UserRole, khoa)
@@ -54,10 +54,10 @@ class MainWindow(QMainWindow):
         self.sidebar.currentItemChanged.connect(self._on_doi_sidebar)
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Loc trong thu vien...")
+        self.o_tim.setPlaceholderText("Lọc trong thư viện...")
         self.o_tim.textChanged.connect(self._on_loc)
 
-        self.nut_them = QPushButton("+ Them nhac")
+        self.nut_them = QPushButton("+ Thêm nhạc")
         self.nut_them.clicked.connect(self._on_them_nhac)
 
         hang_tren = QHBoxLayout()

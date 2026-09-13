@@ -111,13 +111,13 @@ class SearchDialog(QDialog):
     def __init__(self, library: Library, parent=None, tao_source=None):
         super().__init__(parent)
         self.library = library
-        self.setWindowTitle("Them nhac")
+        self.setWindowTitle("Thêm nhạc")
         self.resize(520, 420)
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Ten bai hat...")
+        self.o_tim.setPlaceholderText("Tên bài hát...")
         self.o_tim.returnPressed.connect(self._on_tim)
-        self.nut_tim = QPushButton("Tim")
+        self.nut_tim = QPushButton("Tìm")
         self.nut_tim.clicked.connect(self._on_tim)
 
         hang_tim = QHBoxLayout()
@@ -125,7 +125,7 @@ class SearchDialog(QDialog):
         hang_tim.addWidget(self.nut_tim)
 
         self.danh_sach = QListWidget()
-        self.nut_tai = QPushButton("Tai bai da chon")
+        self.nut_tai = QPushButton("Tải bài đã chọn")
         self.nut_tai.clicked.connect(self._on_tai)
 
         self.thanh_tien_trinh = QProgressBar()
@@ -168,7 +168,7 @@ class SearchDialog(QDialog):
         if not chu:
             return
         self.danh_sach.clear()
-        self.nhan_trang_thai.setText("Dang tim...")
+        self.nhan_trang_thai.setText("Đang tìm...")
         self.yeu_cau_tim.emit(chu)
 
     def _on_co_ket_qua(self, ket_qua: list) -> None:
@@ -177,9 +177,9 @@ class SearchDialog(QDialog):
         for r in ket_qua:
             phut, giay = divmod(r.duration_sec, 60)
             self.danh_sach.addItem(
-                f"{r.title} - {r.channel} [{phut}:{giay:02d}] {r.view_count:,} luot xem"
+                f"{r.title} — {r.channel} [{phut}:{giay:02d}] {r.view_count:,} lượt xem"
             )
-        self.nhan_trang_thai.setText(f"{len(ket_qua)} ket qua")
+        self.nhan_trang_thai.setText(f"{len(ket_qua)} kết quả")
 
     def _on_tai(self) -> None:
         hang = self.danh_sach.currentRow()
@@ -187,11 +187,11 @@ class SearchDialog(QDialog):
             return
         chon = self._ket_qua[hang]
         if self.library.exists(chon.video_id):
-            self.nhan_trang_thai.setText("Bai nay da co trong thu vien.")
+            self.nhan_trang_thai.setText("Bài này đã có trong thư viện.")
             return
         self.thanh_tien_trinh.setValue(0)
         self.thanh_tien_trinh.show()
-        self.nhan_trang_thai.setText(f"Dang tai {chon.title}...")
+        self.nhan_trang_thai.setText(f"Đang tải {chon.title}...")
         self.nut_tai.setEnabled(False)
         self.yeu_cau_tai.emit(chon.video_id)
 
@@ -218,13 +218,13 @@ class SearchDialog(QDialog):
             )
         except ValueError:
             pass  # da co trong thu vien
-        self.nhan_trang_thai.setText(f"Da them: {ket_qua.artist} - {ket_qua.title}")
+        self.nhan_trang_thai.setText(f"Đã thêm: {ket_qua.artist} — {ket_qua.title}")
         self.da_them.emit()
 
     def _on_that_bai(self, ma_loi: str, thong_bao: str) -> None:
         self.thanh_tien_trinh.hide()
         self.nut_tai.setEnabled(True)
-        self.nhan_trang_thai.setText(f"That bai [{ma_loi}]: {thong_bao[:120]}")
+        self.nhan_trang_thai.setText(f"Thất bại [{ma_loi}]: {thong_bao[:120]}")
 
     def closeEvent(self, event) -> None:
         self.luong.quit()

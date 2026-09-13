@@ -52,7 +52,7 @@ class PlayerBar(QWidget):
         self.nut_sau = QPushButton(">|")
         self.nut_ngau_nhien = QPushButton("~")
         self.nut_ngau_nhien.setCheckable(True)
-        self.nut_lap = QPushButton("lap: tat")
+        self.nut_lap = QPushButton("lặp: tắt")
 
         self.nhan_vi_tri = QLabel("0:00")
         self.nhan_vi_tri.setObjectName("chu_mo")
@@ -137,5 +137,5 @@ class PlayerBar(QWidget):
         self.nut_ngau_nhien.blockSignals(True)
         self.nut_ngau_nhien.setChecked(bool(shuffle))
         self.nut_ngau_nhien.blockSignals(False)
-        nhan = {"off": "lap: tat", "one": "lap: mot bai", "all": "lap: tat ca"}
-        self.nut_lap.setText(nhan.get(repeat, f"lap: {repeat}"))
+        nhan = {"off": "lặp: tắt", "one": "lặp: một bài", "all": "lặp: tất cả"}
+        self.nut_lap.setText(nhan.get(repeat, f"lặp: {repeat}"))

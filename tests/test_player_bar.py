@@ -118,7 +118,7 @@ def test_trang_thai_doi_nhan_nut(bar):
 def test_dat_che_do_cap_nhat_nut(bar):
     bar.dat_che_do(shuffle=True, repeat="all")
     assert bar.nut_ngau_nhien.isChecked() is True
-    assert "tat ca" in bar.nut_lap.text()
+    assert "tất cả" in bar.nut_lap.text()
     bar.dat_che_do(shuffle=False, repeat="off")
     assert bar.nut_ngau_nhien.isChecked() is False
 

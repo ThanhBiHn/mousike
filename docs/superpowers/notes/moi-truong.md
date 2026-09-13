@@ -132,3 +132,18 @@ xbm, xpm.
 **QStyle.StateFlag chu khong phai QStyleOptionViewItem.StateFlag.** Lop
 QStyleOptionViewItem khong co thuoc tinh StateFlag; co trang thai nam o QStyle.
 Viet nham se nem AttributeError ngay lan ve dau tien.
+
+### Ke hoach 2b-1 chay thu dau cuoi
+
+165 test dat. Cua so ket xuat ra anh thanh cong: bo cuc dung thiet ke tong,
+anh bia webp hien duoc, chu tieng Viet co dau hien chuan.
+
+**Che do offscreen khong co font nao.** QFontDatabase.families() tra ve 0 font
+khi QT_QPA_PLATFORM=offscreen, con nen tang Windows binh thuong thay 283 font
+ke ca Segoe UI. Nen anh chup o che do offscreen se hien chu thanh o vuong -
+do la hien tuong cua viec ket xuat khong man hinh, khong phai loi app. Muon
+chup anh that thi dung nen tang binh thuong.
+
+**Chua kiem chung duoc bang may:** co nghe thay tieng khi bam dup mot bai
+khong, keo thanh tua co muot khong, va tim/tai tu giao dien co that su khong
+lam do cua so khong. Ba thu nay can nguoi ngoi truoc may.
