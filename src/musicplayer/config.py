@@ -56,3 +56,17 @@ def lay_token(paths: AppPaths) -> str:
         config["server_token"] = token
         save_config(paths, config)
     return token
+
+
+def ghi_khoa(paths: AppPaths, khoa: str, gia_tri) -> dict:
+    """Doc lai config tu dia, sua mot khoa, ghi xuong. Tra ve config moi.
+
+    KHONG ghi de bang mot dict dang giu trong bo nho. Dict do nap tu luc nao
+    khong biet, va tu do toi gio da co nguoi khac ghi vao config - lay_token
+    sinh server_token la mot. Ghi de bang ban cu la xoa sach token, va loi lo
+    ra tan lan mo app sau voi thong bao "Token sai" chang chi vao dau ca.
+    """
+    config = load_config(paths)
+    config[khoa] = gia_tri
+    save_config(paths, config)
+    return config
