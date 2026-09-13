@@ -164,6 +164,46 @@ QSlider::handle:horizontal {{
     border-radius: 5px;
 }}
 
+QLabel#tieu_de_nhom {{
+    color: {chu_mo};
+    font-size: {nho}px;
+    font-weight: 600;
+}}
+
+QLabel#duong_dan {{
+    color: {chu_vua};
+    font-size: {nho}px;
+}}
+
+QWidget#the_nhom {{
+    background-color: {nen_phu};
+    border: 1px solid {vien};
+    border-radius: {bo_goc}px;
+}}
+
+QCheckBox {{
+    color: {chu};
+    spacing: {le_nho}px;
+    background-color: transparent;
+}}
+
+QCheckBox::indicator {{
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid {vien};
+    background-color: {nen_noi};
+}}
+
+QCheckBox::indicator:checked {{
+    background-color: {nhan};
+    border: 1px solid {nhan};
+}}
+
+QCheckBox::indicator:hover {{
+    border: 1px solid {nhan_sang};
+}}
+
 QLabel#chu_mo {{
     color: {chu_mo};
     font-size: {nho}px;
