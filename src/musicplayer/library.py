@@ -49,6 +49,7 @@ class NewTrack:
 class Track(NewTrack):
     id: int
     added_at: str
+    last_played_at: str | None = None
 
 
 @dataclass
@@ -67,7 +68,19 @@ class Library:
         self._conn = sqlite3.connect(paths.db_path)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
+        self._di_tru()
         self._conn.commit()
+
+    def _di_tru(self) -> None:
+        """Them cot con thieu vao bang da ton tai.
+
+        CREATE TABLE IF NOT EXISTS khong them cot vao bang da co, ma database
+        nguoi dung thi da co du lieu. Nen phai kiem tung cot roi ALTER TABLE.
+        """
+        cot = {r["name"] for r in self._conn.execute("PRAGMA table_info(tracks)")}
+        if "last_played_at" not in cot:
+            self._conn.execute("ALTER TABLE tracks ADD COLUMN last_played_at TEXT")
+            self._conn.commit()
 
     def close(self) -> None:
         self._conn.close()
@@ -113,6 +126,7 @@ class Library:
             cover_path=row["cover_path"],
             source=row["source"],
             added_at=row["added_at"],
+            last_played_at=row["last_played_at"],
         )
 
     def search(self, query: str) -> list[Track]:
@@ -149,6 +163,23 @@ class Library:
             "SELECT * FROM tracks WHERE id = ?", (track_id,)
         ).fetchone()
         return self._to_track(row) if row else None
+
+    def mark_played(self, track_id: int) -> None:
+        self._conn.execute(
+            "UPDATE tracks SET last_played_at = ? WHERE id = ?",
+            (datetime.now(timezone.utc).isoformat(), track_id),
+        )
+        self._conn.commit()
+
+    def recent_tracks(self, limit: int = 50) -> list[Track]:
+        rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE last_played_at IS NOT NULL
+               ORDER BY last_played_at DESC
+               LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
 
     def load_state(self) -> AppState:
         row = self._conn.execute("SELECT * FROM app_state WHERE id = 1").fetchone()

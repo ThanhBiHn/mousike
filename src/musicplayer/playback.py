@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from PySide6.QtCore import QObject, Signal
+
 from musicplayer.library import AppState, Library
 from musicplayer.player import Player
 from musicplayer.queue import Queue, RepeatMode
@@ -8,13 +10,25 @@ from musicplayer.queue import Queue, RepeatMode
 # thay vi lui han mot bai. Hanh vi quen thuoc o moi trinh phat nhac.
 NGUONG_LUI_BAI_MS = 3000
 
+# Nghe du lau moi tinh la "da nghe". Ghi ngay luc bam phat thi luot qua 20 bai
+# se khien ca 20 vao muc Nghe gan day, lam muc do vo dung.
+NGUONG_DA_NGHE_MS = 10000
 
-class Playback:
+
+class Playback(QObject):
     """Noi Queue, Player va Library.
 
-    Day la khoi ma ke hoach 2b dung lai nguyen ven: giao dien Qt chi goi
-    cac ham o day chu khong tu dau day lai Queue voi Player.
+    Day la khoi ma giao dien dung lai nguyen ven: no chi goi cac ham o day
+    chu khong tu dau day lai Queue voi Player. Neu giao dien tu noi, ta se co
+    hai ban logic phat nhac lech nhau va moi sua loi phai lam hai lan.
     """
+
+    track_changed = Signal(object)
+    state_changed = Signal(str)
+    # Bai hoc 2a: PySide6 so khop chu ky tin hieu theo dung TEN kieu. Signal(int)
+    # va ca Signal("qint64") deu bi tu choi du qint64 voi qlonglong la mot.
+    position_changed = Signal("qlonglong")
+    duration_changed = Signal("qlonglong")
 
     def __init__(
         self,
@@ -22,13 +36,19 @@ class Playback:
         player: Player,
         queue: Queue,
         save_interval_sec: int = 5,
+        parent: QObject | None = None,
     ):
+        super().__init__(parent)
         self.library = library
         self.player = player
         self.queue = queue
         self.save_interval_sec = save_interval_sec
         self._volume = 70
+        self._da_ghi_nghe: set[int] = set()
         player.track_finished.connect(self._on_track_finished)
+        player.position_changed.connect(self.position_changed)
+        player.duration_changed.connect(self.duration_changed)
+        player.state_changed.connect(self.state_changed)
 
     @property
     def volume(self) -> int:
@@ -37,18 +57,27 @@ class Playback:
     def _duong_dan(self, track) -> Path:
         return (self.library.paths.music_dir / track.file_path).resolve()
 
-    def _on_track_finished(self) -> None:
-        tiep = self.queue.advance_on_finish()
-        if tiep is None:
+    def _phat_bai(self, track) -> None:
+        """Mot cho duy nhat phat nhac va bao doi bai.
+
+        Gom lai day de khong co duong nao doi bai ma quen phat track_changed,
+        giao dien se hien sai bai.
+        """
+        if track is None:
             self.player.stop()
+            self.track_changed.emit(None)
             return
-        self.player.play(self._duong_dan(tiep))
+        self.player.play(self._duong_dan(track))
+        self.track_changed.emit(track)
+
+    def _on_track_finished(self) -> None:
+        self._phat_bai(self.queue.advance_on_finish())
 
     def play_current(self) -> None:
         track = self.queue.current
         if track is None:
             return
-        self.player.play(self._duong_dan(track))
+        self._phat_bai(track)
 
     def play_index(self, index: int) -> None:
         if self.queue.jump_to(index) is None:
@@ -64,11 +93,7 @@ class Playback:
             self.play_current()
 
     def next(self) -> None:
-        tiep = self.queue.next()
-        if tiep is None:
-            self.player.stop()
-            return
-        self.player.play(self._duong_dan(tiep))
+        self._phat_bai(self.queue.next())
 
     def previous(self) -> None:
         if self.player.position_ms > NGUONG_LUI_BAI_MS:
@@ -77,7 +102,10 @@ class Playback:
         truoc = self.queue.previous()
         if truoc is None:
             return
-        self.player.play(self._duong_dan(truoc))
+        self._phat_bai(truoc)
+
+    def seek(self, ms: int) -> None:
+        self.player.seek(ms)
 
     def set_volume(self, level: int) -> None:
         self._volume = max(0, min(100, int(level)))
@@ -91,6 +119,14 @@ class Playback:
 
     def save_state(self) -> None:
         track = self.queue.current
+        if (
+            track is not None
+            and track.id not in self._da_ghi_nghe
+            and self.player.position_ms >= NGUONG_DA_NGHE_MS
+        ):
+            self.library.mark_played(track.id)
+            self._da_ghi_nghe.add(track.id)
+
         self.library.save_state(
             AppState(
                 current_track_id=track.id if track else None,
