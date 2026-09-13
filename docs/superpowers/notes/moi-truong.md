@@ -96,3 +96,13 @@ moi lan bam dung. Da co test rieng canh chung.
 
 Backend FFmpeg cua Qt in `hevc_mf could not create MFT` khi mo file chi co am
 thanh. No dang thu khoi tao bo giai ma video, khong anh huong gi.
+
+### Ke hoach 2a chay thu dau cuoi
+
+Lenh `play` chay that 9 giay tren bai da tai: dong trang thai cap nhat vi tri
+tu 0:05 toi 0:07, trang thai "dang phat", va bo dem luu dinh ky 5 giay ghi
+duoc 4969 ms vao `app_state`. Toan bo 83 test dat.
+
+**Chua kiem chung duoc bang may:** co nghe thay tieng that khong, va cac phim
+dieu khien (cach, n, p, s, r, cong, tru, q) co chay dung khong. Hai thu nay
+can nguoi ngoi truoc may bam thu.
