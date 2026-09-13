@@ -225,3 +225,12 @@ def test_nut_them_nhac_khong_gian_khi_an_o_loc(cua_so):
     cua_so.doi_muc("dang_tai")
     assert cua_so.nut_them.width() == rong_khi_co_o_loc
     assert cua_so.nut_them.width() < 300
+
+
+def test_nut_them_nhac_nam_sat_phai_ke_ca_khi_an_o_loc(cua_so):
+    """Khong co khoang dem thi nut troi vao giua man hinh khi o loc an di."""
+    cua_so.resize(900, 600)
+    cua_so.show()
+    cua_so.doi_muc("dang_tai")
+    le_phai = cua_so.chong.geometry().right()
+    assert cua_so.nut_them.geometry().right() >= le_phai - 30

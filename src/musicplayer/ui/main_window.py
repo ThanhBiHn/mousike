@@ -68,7 +68,12 @@ class MainWindow(QMainWindow):
         self.nut_them.clicked.connect(self._on_them_nhac)
 
         hang_tren = QHBoxLayout()
-        hang_tren.addWidget(self.o_tim, 1)
+        hang_tren.setSpacing(SO_DO["le_nho"])
+        # He so 100 va 1: khi o loc hien, no chiem gan het cho; khi no an di,
+        # khoang dem hut het phan trong va nut van nam sat ben phai. Khong co
+        # khoang dem thi nut troi vao giua man hinh.
+        hang_tren.addWidget(self.o_tim, 100)
+        hang_tren.addStretch(1)
         hang_tren.addWidget(self.nut_them)
 
         self.danh_sach = TrackListView(self.cache)
