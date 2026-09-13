@@ -6,6 +6,8 @@ _JUNK = re.compile(
 )
 _CHANNEL_SUFFIX = re.compile(r"(?i)\s*(-\s*topic|official|vevo|music)\s*$")
 _ILLEGAL = re.compile(r'[<>:"/\\|?*]')
+# Phan ghi ten khach moi, nam trong ngoac o CUOI mot ve.
+_KHACH_MOI = re.compile(r"(?i)\s*(\((?:feat|ft|with)\.?\s[^)]*\))\s*$")
 
 
 def strip_accents(text: str) -> str:
@@ -42,6 +44,24 @@ def _do_trung_kenh(phan: str, tu_kenh: set) -> int:
     return len(_tu_khoa(phan) & tu_kenh)
 
 
+def _tach_khach_moi(nghe_si: str, ten_bai: str) -> tuple[str, str]:
+    """Chuyen phan "(ft. ...)" tu ve nghe si sang ve ten bai.
+
+    Nghe si la "MCK", khong phai "MCK (ft. RPT ORIJINN & THANHDRAW)". De nguyen
+    thi thu muc nhac tach MCK thanh hai cho khac nhau, va loc theo nghe si
+    khong gom duoc cac bai cua cung mot nguoi.
+
+    Chi chuyen khi phan do nam o ve NGHE SI. O ve ten bai thi no dung cho roi.
+    """
+    khop = _KHACH_MOI.search(nghe_si)
+    if khop is None:
+        return nghe_si, ten_bai
+    con_lai = nghe_si[: khop.start()].strip()
+    if not con_lai:
+        return nghe_si, ten_bai
+    return con_lai, f"{ten_bai} {khop.group(1)}".strip()
+
+
 def normalize_title(raw_title: str, channel: str) -> tuple[str, str]:
     text = _drop_junk_brackets(raw_title)
     text = text.split("|")[0]
@@ -64,9 +84,9 @@ def normalize_title(raw_title: str, channel: str) -> tuple[str, str]:
         # kenh vi cho ten khach moi, nhu "MCK (ft. RPT ORIJINN & THANHDRAW)".
         trai, phai = _do_trung_kenh(left, tu_kenh), _do_trung_kenh(right, tu_kenh)
         if phai > trai:
-            return right, left
+            return _tach_khach_moi(right, left)
         # Hoa nhau - ke ca hoa 0 - thi giu quy uoc pho bien "Nghe si - Ten bai".
-        return left, right
+        return _tach_khach_moi(left, right)
 
     return artist_from_channel, text
 

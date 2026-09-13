@@ -67,11 +67,8 @@ def test_cat_ngan_ten_qua_dai():
             "MCK // Nger",
             ("MCK", "Một Cái Ôm"),
         ),
-        (
-            "Huh - MCK (ft. RPT ORIJINN & THANHDRAW)",
-            "MCK // Nger",
-            ("MCK (ft. RPT ORIJINN & THANHDRAW)", "Huh"),
-        ),
+        # Ca "Huh - MCK (ft. ...)" nam o test_phan_ft_thuoc_ve_ten_bai duoi,
+        # vi phan ft con phai chuyen sang ve ten bai nua.
         # Kenh co tien to thay vi hau to.
         (
             "Chạy Ngay Đi - Sơn Tùng M-TP",
@@ -106,3 +103,40 @@ def test_khong_khop_nham_vao_giua_mot_tu_khac(raw, channel):
     """
     nghe_si, ten_bai = normalize_title(raw, channel)
     assert (nghe_si, ten_bai) == tuple(raw.split(" - "))
+
+
+@pytest.mark.parametrize(
+    "raw,channel,expected",
+    [
+        (
+            "Huh - MCK (ft. RPT ORIJINN & THANHDRAW)",
+            "MCK // Nger",
+            ("MCK", "Huh (ft. RPT ORIJINN & THANHDRAW)"),
+        ),
+        (
+            "Bài này - Ai Đó (feat. Người Khác)",
+            "Ai Đó",
+            ("Ai Đó", "Bài này (feat. Người Khác)"),
+        ),
+        (
+            "Ai Đó (with Người Khác) - Bài này",
+            "Ai Đó Official",
+            ("Ai Đó", "Bài này (with Người Khác)"),
+        ),
+    ],
+)
+def test_phan_ft_thuoc_ve_ten_bai_khong_thuoc_nghe_si(raw, channel, expected):
+    """Nghe si la 'MCK', khong phai 'MCK (ft. RPT ORIJINN & THANHDRAW)'.
+
+    De nguyen thi thu muc nhac tach MCK thanh hai cho khac nhau, va loc theo
+    nghe si khong gom duoc cac bai cua cung mot nguoi.
+    """
+    assert normalize_title(raw, channel) == expected
+
+
+def test_ft_o_ten_bai_thi_de_nguyen():
+    """Chi chuyen khi phan ft nam o ve NGHE SI. O ve ten bai thi no dung cho."""
+    assert normalize_title("MCK - Huh (ft. Ai Đó)", "MCK // Nger") == (
+        "MCK",
+        "Huh (ft. Ai Đó)",
+    )
