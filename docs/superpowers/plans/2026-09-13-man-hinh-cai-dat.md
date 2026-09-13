@@ -1449,3 +1449,34 @@ git commit -m "chore: build lai sau khi them man hinh Cai dat"
 **Nhất quán kiểu.** `KetQuaChuyen` định nghĩa ở Task 2 và dùng đúng tên trường ở Task 5. `ghi_khoa` định nghĩa ở Task 3 và gọi ở Task 4, 5. `ly_do_khong_doi_duoc` trả chuỗi rỗng khi cho phép — cùng quy ước với `kiem_truoc`.
 
 **Một rủi ro còn lại, cố ý không giải quyết.** `doi_thu_muc` chạy trên luồng giao diện và gọi `processEvents()` để cập nhật tiến trình. Thư viện vài GB sẽ làm cửa sổ giật. Chuyển sang `QThread` là đúng hơn, nhưng ở 4a đã học rằng một `QThread` không ai dừng làm cả bộ test treo — và việc này chỉ chạy vài giây một lần trong đời. Nếu người dùng gặp giật thật thì mới làm luồng riêng.
+
+
+---
+
+## Thực tế khác kế hoạch ở đâu
+
+**Task 4 và 5 làm gộp.** Tách ra thì phải viết trang Cài đặt lần một không có
+nút Đổi thư mục rồi quay lại sửa — hai lần cho cùng một file.
+
+**Cùng một lỗi bố cục xuất hiện lần thứ hai.** Nút "Sao chép token" giãn hết
+chiều ngang khi nhãn bên cạnh ẩn đi — đúng con bug đã gặp ở nút "Thêm nhạc"
+trong 4a. `QPushButton` mặc định giãn được, và khi nó là mục duy nhất còn hiện
+trong hàng thì layout giãn nó ra. Lần này thêm `_nut()` dùng chung đặt
+`SizePolicy.Fixed`, và một test **quét cả trang** thay vì chỉ một nút.
+
+Một chi tiết về chính test đó: bản đầu viết `assert nut.width() < 300`. Con số
+300 là gõ cứng, và khi sửa xong thì nút vẫn rộng 338px — đúng bề rộng tự nhiên
+của nó. So với `sizeHint().width()` mới là phép so đúng: đổi chữ trên nút thì
+con số gõ cứng sai, mà lỗi thật vẫn không bắt được.
+
+**Nhãn rỗng vẫn chiếm chiều cao,** làm thẻ hụt ra một khoảng trống. Chỉ nhìn
+ảnh chụp mới thấy; mọi test đều xanh.
+
+**Đã thử đổi thư mục thật** trên một bản sao của thư viện thật, đổi đi rồi đổi
+lại: 5 bài, mọi file có mặt ở cả hai chiều, config ghi đúng, thư mục cũ biến
+mất sạch. Test kín là cần nhưng chưa đủ cho thao tác có thể mất dữ liệu.
+
+**Một rủi ro cố ý giữ nguyên.** `doi_thu_muc` chạy trên luồng giao diện và gọi
+`processEvents()` để cập nhật tiến trình. Thư viện vài GB sẽ làm cửa sổ giật.
+Chuyển sang `QThread` là đúng hơn, nhưng ở 4a đã học rằng một `QThread` không
+ai dừng làm cả bộ test treo — và việc này chỉ chạy vài giây một lần trong đời.
