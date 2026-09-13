@@ -41,6 +41,11 @@ tạo project, bật *YouTube Data API v3*, tạo API key. Dán vào **Cài đ�
 **Chrome.** Bản đóng gói tự mở Chrome ở chế độ nền để lấy PO Token — thứ YouTube
 đòi để cho tải. Máy không có Chrome thì nghe nhạc vẫn được, tải thì không.
 
+### Mang sang máy khác
+
+Xem [`CAI-DAT-MAY-MOI.md`](CAI-DAT-MAY-MOI.md): chép thư mục `dist\Mousike` sang là
+xong, hoặc dựng lại từ mã nguồn nếu định sửa code trên máy đó.
+
 ---
 
 ## Tiện ích Chrome: thêm bài từ trang YouTube
