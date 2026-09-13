@@ -125,3 +125,27 @@ def test_mo_muc_dang_tai_khong_cham_mang(library, khong_co_mang, qtbot):
     assert bang.danh_sach.count() == 1
     assert "Bai mot" in bang.danh_sach.item(0).text()
     kho.dong()
+
+
+def test_bat_local_server_khong_cham_mang_ngoai(library, khong_co_mang, qtbot):
+    """LocalServer chi bind 127.0.0.1, khong duoc mo ra mang ngoai.
+
+    Fixture khong_co_mang chan socket.socket nen ThreadingHTTPServer khong mo
+    duoc. bat_dau phai tra False chu khong duoc nem - dung duong ma cong bi
+    chiem cung di qua.
+    """
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+    from musicplayer.local_server import CauNoi, LocalServer
+
+    s = LocalServer("token", CauNoi(), cong=0)
+    assert s.bat_dau() is False
+    s.dung()
+
+
+def test_boc_url_khong_cham_mang(khong_co_mang):
+    from musicplayer.url_parse import video_id_tu_url
+
+    assert video_id_tu_url("https://youtu.be/FN7ALfpGxiI") == "FN7ALfpGxiI"

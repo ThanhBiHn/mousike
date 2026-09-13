@@ -225,12 +225,15 @@ def command_gui(library: Library, config: dict) -> int:
 
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
+    from musicplayer.config import lay_token
     from musicplayer.downloader import DownloadManager
+    from musicplayer.local_server import CauNoi, LocalServer
     from musicplayer.logging_setup import cai_dat_log
     from musicplayer.playback import Playback
     from musicplayer.player import Player
     from musicplayer.queue import Queue
     from musicplayer.queue_store import QueueStore
+    from musicplayer.ui.clipboard_watcher import ClipboardWatcher
     from musicplayer.ui.hotkeys import MediaHotkeys
     from musicplayer.ui.main_window import MainWindow
     from musicplayer.ui.search_dialog import _tao_source_that
@@ -270,6 +273,62 @@ def command_gui(library: Library, config: dict) -> int:
     playback.state_changed.connect(khay.cap_nhat_trang_thai)
     khay.show()
 
+    def xep_tu_url(url: str) -> None:
+        from musicplayer.url_parse import video_id_tu_url
+
+        video_id = video_id_tu_url(url)
+        if video_id is not None:
+            tai_ve.them(video_id, video_id)
+
+    token = lay_token(library.paths)
+
+    def sao_chep_token():
+        app.clipboard().setText(token)
+        if QSystemTrayIcon.supportsMessages():
+            khay.showMessage(
+                "MusicPlayer",
+                "Đã sao chép token. Dán vào trang tuỳ chọn của extension.",
+                khay.icon(),
+                4000,
+            )
+
+    khay.yeu_cau_sao_chep_token.connect(sao_chep_token)
+
+    may_chu = None
+    if config.get("local_server_enabled", True):
+        cau_noi = CauNoi()
+        cau_noi.yeu_cau_them.connect(xep_tu_url)
+        may_chu = LocalServer(token, cau_noi)
+        if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
+            khay.showMessage(
+                "MusicPlayer",
+                "Cổng 47823 đang bận, extension sẽ không kết nối được.",
+                khay.icon(),
+                4000,
+            )
+
+    theo_doi = None
+    if config.get("clipboard_watch_enabled", True):
+        theo_doi = ClipboardWatcher(app.clipboard())
+
+        def hoi_tai(video_id: str, url: str) -> None:
+            if QSystemTrayIcon.supportsMessages():
+                khay.showMessage(
+                    "Thêm vào thư viện?",
+                    "Bấm vào đây để tải bài vừa copy.",
+                    khay.icon(),
+                    ClipboardWatcher.HET_HAN_GIAY * 1000,
+                )
+
+        def khi_bam_thong_bao() -> None:
+            video_id = theo_doi.xac_nhan()
+            if video_id is not None:
+                tai_ve.them(video_id, video_id)
+
+        theo_doi.yeu_cau_hoi.connect(hoi_tai)
+        khay.messageClicked.connect(khi_bam_thong_bao)
+        theo_doi.bat_dau()
+
     def bao_thu_gon():
         if QSystemTrayIcon.supportsMessages():
             khay.showMessage(
@@ -294,6 +353,10 @@ def command_gui(library: Library, config: dict) -> int:
         playback.save_state()
         tai_ve.dung()
         kho_hang_doi.dong()
+        if may_chu is not None:
+            may_chu.dung()
+        if theo_doi is not None:
+            theo_doi.dung()
         if phim is not None:
             phim.dung()
         khay.hide()
@@ -306,6 +369,10 @@ def command_gui(library: Library, config: dict) -> int:
     playback.save_state()
     tai_ve.dung()
     kho_hang_doi.dong()
+    if may_chu is not None:
+        may_chu.dung()
+    if theo_doi is not None:
+        theo_doi.dung()
     if phim is not None:
         phim.dung()
     return ma
