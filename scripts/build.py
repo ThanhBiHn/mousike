@@ -41,18 +41,18 @@ def dang_chay() -> list:
 
     try:
         ra = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq MusicPlayer.exe", "/NH"],
+            ["tasklist", "/FI", "IMAGENAME eq Mousike.exe", "/NH"],
             capture_output=True,
             text=True,
         ).stdout
     except OSError:
         return []
-    return [d for d in ra.splitlines() if "MusicPlayer.exe" in d]
+    return [d for d in ra.splitlines() if "Mousike.exe" in d]
 
 
 def main() -> int:
     if dang_chay():
-        print("MusicPlayer.exe dang chay - dong no lai roi build.")
+        print("Mousike.exe dang chay - dong no lai roi build.")
         print("Khong dong thi PyInstaller bao PermissionError ve app.log.")
         return 1
 
@@ -72,13 +72,22 @@ def main() -> int:
     for thu_muc in ("build", "dist"):
         shutil.rmtree(GOC / thu_muc, ignore_errors=True)
 
+    # Sinh icon SAU khi xoa build/, vi no ghi vao do. Phai chay o tien trinh
+    # rieng: ve icon can QApplication, ma file .spec cua PyInstaller thi khong
+    # co - no duoc exec truoc khi bat ky Qt nao khoi dong.
+    if not chay(
+        [sys.executable, str(GOC / "scripts" / "sinh_icon.py")],
+        "Sinh icon cho exe",
+    ):
+        return 1
+
     if not chay(
         [sys.executable, "-m", "PyInstaller", "--noconfirm", "musicplayer.spec"],
         "PyInstaller",
     ):
         return 1
 
-    ra = GOC / "dist" / "MusicPlayer"
+    ra = GOC / "dist" / "Mousike"
 
     # resolve_paths lay su ton tai cua data/ lam dau hieu che do portable.
     # Goi khong co san data/ thi lan chay dau tien am tham roi ve %APPDATA%,

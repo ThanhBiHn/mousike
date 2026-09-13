@@ -33,6 +33,7 @@ class DuLieuDong:
     dang_phat: bool = False
     phan_tram: int | None = None
     mau_chu_phai: str = "chu_mo"
+    mau_phu: str = "chu_vua"
 
 
 def _font(co_khoa: str, dam: bool = False) -> QFont:
@@ -117,7 +118,7 @@ def ve_dong(
     )
 
     painter.setFont(_font("nho"))
-    painter.setPen(QColor(MAU["chu_vua"]))
+    painter.setPen(QColor(MAU[du_lieu.mau_phu]))
     painter.drawText(
         QRect(trai, dinh_ten + 19, rong_chu, 18),
         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,

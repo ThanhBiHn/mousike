@@ -30,6 +30,32 @@ class AppPaths:
         return self.data_dir / "logs" / "app.log"
 
 
+TEN_APP = "Mousike"
+TEN_CU = "MusicPlayer"
+
+
+def _di_tru_thu_muc_cu(appdata: Path) -> None:
+    """Doi ten %APPDATA%/MusicPlayer thanh %APPDATA%/Mousike.
+
+    Khong co buoc nay thi ai dang chay che do cai dat se mo app len thay thu
+    vien TRONG - du lieu van con nguyen, chi la app khong nhin vao do nua.
+
+    Co ca hai thu muc thi khong dong vao ban cu: ban moi la ban dang dung, va
+    doi ten de len no la mat du lieu that.
+
+    Nuot loi khi doi ten that bai: mot thu muc dang bi khoa khong duoc phep
+    lam app khong mo duoc. Luc do app dung thu muc moi rong, con du lieu cu
+    van nam yen cho lan sau.
+    """
+    cu, moi = appdata / TEN_CU, appdata / TEN_APP
+    if moi.exists() or not cu.is_dir():
+        return
+    try:
+        cu.rename(moi)
+    except OSError:
+        pass
+
+
 def thu_muc_app() -> Path:
     """Thu muc chua exe khi da dong bang, goc du an khi chay tu ma nguon.
 
@@ -68,7 +94,8 @@ def resolve_paths(base: Path) -> AppPaths:
         paths = AppPaths(data_dir=portable_data, music_dir=base / "music")
     else:
         appdata = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-        data_dir = appdata / "MusicPlayer"
+        _di_tru_thu_muc_cu(appdata)
+        data_dir = appdata / TEN_APP
         paths = AppPaths(data_dir=data_dir, music_dir=data_dir / "music")
 
     for folder in (paths.data_dir, paths.music_dir, paths.covers_dir, paths.log_path.parent):

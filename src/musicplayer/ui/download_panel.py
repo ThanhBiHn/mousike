@@ -109,7 +109,9 @@ class _DelegateHangDoi(QStyledItemDelegate):
                 phu=mo_ta_trang_thai(muc, phan_tram),
                 chu_dau=(ten or "?")[:1].upper(),
                 phan_tram=phan_tram if muc.status == TrangThai.DANG_TAI else None,
-                mau_chu_phai="loi" if muc.status == TrangThai.THAT_BAI else "chu_mo",
+                # Dong phu la cho nguoi dung doc trang thai, nen loi phai
+                # hien ra o day chu khong phai o cot phai von dang trong.
+                mau_phu="loi" if muc.status == TrangThai.THAT_BAI else "chu_vua",
             ),
             di_qua=bool(option.state & QStyle.StateFlag.State_MouseOver),
             dang_chon=bool(option.state & QStyle.StateFlag.State_Selected),

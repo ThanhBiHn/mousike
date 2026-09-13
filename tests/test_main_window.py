@@ -213,3 +213,15 @@ def test_loc_khong_khop_thi_nhac_lai_chu_da_go_va_an_nut(cua_so):
     assert cua_so.chong_danh_sach.currentWidget() is cua_so.rong_thu_vien
     assert "xyz" in cua_so.rong_thu_vien.nhan_tieu_de.text()
     assert not cua_so.rong_thu_vien.nut.isVisible()
+
+
+def test_nut_them_nhac_khong_gian_khi_an_o_loc(cua_so):
+    """An o loc di thi nut tro thanh muc duy nhat trong hang, va layout gian
+    no ra het chieu ngang - trong nhu mot thanh mau chan ngang man hinh."""
+    cua_so.resize(900, 600)
+    cua_so.show()
+    cua_so.doi_muc("tat_ca")
+    rong_khi_co_o_loc = cua_so.nut_them.width()
+    cua_so.doi_muc("dang_tai")
+    assert cua_so.nut_them.width() == rong_khi_co_o_loc
+    assert cua_so.nut_them.width() < 300

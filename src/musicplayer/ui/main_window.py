@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -59,6 +60,11 @@ class MainWindow(QMainWindow):
         self.nut_them = QPushButton("Thêm nhạc")
         self.nut_them.setObjectName("nut_chinh")
         self.nut_them.setCursor(Qt.CursorShape.PointingHandCursor)
+        # An o loc di thi nut tro thanh muc duy nhat trong hang, va layout
+        # gian no ra het chieu ngang. Fixed de no giu dung be rong cua minh.
+        self.nut_them.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
         self.nut_them.clicked.connect(self._on_them_nhac)
 
         hang_tren = QHBoxLayout()

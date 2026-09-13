@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 GOC = Path(__file__).parent.parent
-RA = GOC / "dist" / "MusicPlayer"
+RA = GOC / "dist" / "Mousike"
 
 
 def co_file(mau: str, ten: str) -> bool:
@@ -31,7 +31,7 @@ def _mo_dun_da_dong_bang() -> set:
 
     from PyInstaller.archive.readers import CArchiveReader, ZlibArchiveReader
 
-    kho = CArchiveReader(str(RA / "MusicPlayer.exe"))
+    kho = CArchiveReader(str(RA / "Mousike.exe"))
     tam = tempfile.NamedTemporaryFile(suffix=".pyz", delete=False)
     try:
         tam.write(kho.extract("PYZ.pyz"))
@@ -90,7 +90,7 @@ def main() -> int:
         return 1
 
     ket_qua = [
-        co_file("MusicPlayer.exe", "File thuc thi"),
+        co_file("Mousike.exe", "File thuc thi"),
         co_file("ffmpeg.exe", "ffmpeg"),
         # yt-dlp goi ffprobe voi moi video co chuong. Xem muc 3.2 cua spec.
         co_file("ffprobe.exe", "ffprobe"),

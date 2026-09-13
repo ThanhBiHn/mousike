@@ -237,7 +237,7 @@ def command_gui(library: Library, config: dict) -> int:
     from musicplayer.ui.clipboard_watcher import ClipboardWatcher
     from musicplayer.ui.hotkeys import MediaHotkeys
     from musicplayer.ui.main_window import MainWindow
-    from musicplayer.ui.search_dialog import _tao_source_that
+    from musicplayer.ui.search_page import _tao_source_that
     from musicplayer.ui.tray import TrayIcon
 
     cai_dat_log(library.paths)
@@ -304,7 +304,7 @@ def command_gui(library: Library, config: dict) -> int:
         app.clipboard().setText(token)
         if QSystemTrayIcon.supportsMessages():
             khay.showMessage(
-                "MusicPlayer",
+                "Mousike",
                 "Đã sao chép token. Dán vào trang tuỳ chọn của extension.",
                 khay.icon(),
                 4000,
@@ -319,7 +319,7 @@ def command_gui(library: Library, config: dict) -> int:
         may_chu = LocalServer(token, cau_noi)
         if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
             khay.showMessage(
-                "MusicPlayer",
+                "Mousike",
                 "Cổng 47823 đang bận, extension sẽ không kết nối được.",
                 khay.icon(),
                 4000,
@@ -350,7 +350,7 @@ def command_gui(library: Library, config: dict) -> int:
     def bao_thu_gon():
         if QSystemTrayIcon.supportsMessages():
             khay.showMessage(
-                "MusicPlayer",
+                "Mousike",
                 "App vẫn đang chạy dưới khay hệ thống.",
                 khay.icon(),
                 4000,

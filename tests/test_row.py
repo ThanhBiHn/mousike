@@ -100,3 +100,19 @@ def test_chu_phai_dung_mau_duoc_chi_dinh(qapp):
         row.DuLieuDong(ten="Bai", phu="x", chu_phai="lỗi", mau_chu_phai="loi")
     )
     assert _co_mau(anh, MAU["loi"], sai_so=40)
+
+
+def test_dong_phu_doi_mau_duoc(qapp):
+    """Muc hang doi that bai phai doc ra loi ngay o dong phu - cot phai cua no
+    dang trong nen mau_chu_phai khong giup gi."""
+    anh = _ve(
+        row.DuLieuDong(
+            ten="Bai", phu="thất bại: po_token", bia=_bia_gia(), mau_phu="loi"
+        )
+    )
+    assert _co_mau(anh, MAU["loi"], sai_so=40)
+
+
+def test_dong_phu_mac_dinh_khong_phai_mau_loi(qapp):
+    anh = _ve(row.DuLieuDong(ten="Bai", phu="đang chờ", bia=_bia_gia()))
+    assert not _co_mau(anh, MAU["loi"], sai_so=25)

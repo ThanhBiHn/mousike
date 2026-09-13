@@ -57,9 +57,9 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="MusicPlayer",
+    name="Mousike",
     console=False,
-    icon=None,
+    icon=str(GOC / "build" / "mousike.ico"),
 )
 
 coll = COLLECT(
@@ -68,5 +68,5 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name="MusicPlayer",
+    name="Mousike",
 )
