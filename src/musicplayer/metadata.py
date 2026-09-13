@@ -29,21 +29,43 @@ def _clean_channel(channel: str) -> str:
     return cleaned or channel.strip()
 
 
+def _tu_khoa(text: str) -> set:
+    """Tap hop tu cua mot chuoi, da bo dau va bo ky tu khong phai chu so.
+
+    So bang TAP HOP TU chu khong bang chuoi con: "ta" nam trong "tuyen" neu so
+    chuoi con tho, va ham se tuong ten kenh la nghe si roi dao nguoc vo co.
+    """
+    return {t for t in re.split(r"[^a-z0-9]+", strip_accents(text)) if t}
+
+
+def _do_trung_kenh(phan: str, tu_kenh: set) -> int:
+    return len(_tu_khoa(phan) & tu_kenh)
+
+
 def normalize_title(raw_title: str, channel: str) -> tuple[str, str]:
     text = _drop_junk_brackets(raw_title)
     text = text.split("|")[0]
     text = re.sub(r"\s+", " ", text).strip(" -–—")
 
     artist_from_channel = _clean_channel(channel)
-    channel_key = strip_accents(artist_from_channel)
+    tu_kenh = _tu_khoa(artist_from_channel)
 
     parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", text, maxsplit=1)]
     if len(parts) == 2 and all(parts):
         left, right = parts
-        if strip_accents(left) == channel_key:
-            return left, right
-        if strip_accents(right) == channel_key:
+        # Ben nao trung voi ten kenh NHIEU tu hon thi ben do la nghe si.
+        #
+        # Khong so khop chinh xac: ten kenh hiem khi trung khit ten nghe si
+        # trong tieu de. "MCK // Nger" chua "MCK" nhung khong bang no, va phep
+        # so khop chinh xac truot roi roi ve gia dinh "Nghe si - Ten bai" -
+        # sai voi nhac Viet von hay dat nguoc thanh "Ten bai - Nghe si".
+        #
+        # Khong dung phep bao ham mot chieu: ben nghe si co the dai hon ten
+        # kenh vi cho ten khach moi, nhu "MCK (ft. RPT ORIJINN & THANHDRAW)".
+        trai, phai = _do_trung_kenh(left, tu_kenh), _do_trung_kenh(right, tu_kenh)
+        if phai > trai:
             return right, left
+        # Hoa nhau - ke ca hoa 0 - thi giu quy uoc pho bien "Nghe si - Ten bai".
         return left, right
 
     return artist_from_channel, text

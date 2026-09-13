@@ -49,3 +49,60 @@ def test_loai_bo_moi_ky_tu_cam():
 
 def test_cat_ngan_ten_qua_dai():
     assert len(safe_filename("x" * 200)) == 120
+
+
+@pytest.mark.parametrize(
+    "raw,channel,expected",
+    [
+        # Ba truong hop THAT lay tu thu vien, kem ten kenh that lay tu yt-dlp.
+        # Kenh co them chu ma tieu de bo di, nen phep so khop chinh xac truot
+        # va ca ba bi dao nghe si voi ten bai.
+        (
+            "Đao Của Anh Vừa - MCK",
+            "MCK // Nger",
+            ("MCK", "Đao Của Anh Vừa"),
+        ),
+        (
+            "Một Cái Ôm - MCK",
+            "MCK // Nger",
+            ("MCK", "Một Cái Ôm"),
+        ),
+        (
+            "Huh - MCK (ft. RPT ORIJINN & THANHDRAW)",
+            "MCK // Nger",
+            ("MCK (ft. RPT ORIJINN & THANHDRAW)", "Huh"),
+        ),
+        # Kenh co tien to thay vi hau to.
+        (
+            "Chạy Ngay Đi - Sơn Tùng M-TP",
+            "Official Sơn Tùng M-TP",
+            ("Sơn Tùng M-TP", "Chạy Ngay Đi"),
+        ),
+    ],
+)
+def test_ten_kenh_chi_chua_mot_phan_van_nhan_ra_nghe_si(raw, channel, expected):
+    """Ten kenh hiem khi trung KHIT ten nghe si trong tieu de.
+
+    "MCK // Nger" chua "MCK" nhung khong bang no. Phep so khop chinh xac truot,
+    va ham roi ve gia dinh "Nghe si - Ten bai" - sai voi nhac Viet von hay dat
+    nguoc thanh "Ten bai - Nghe si".
+    """
+    assert normalize_title(raw, channel) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,channel",
+    [
+        # Mot tu ngan khong duoc khop nham vao giua mot tu khac cua ten kenh.
+        ("Ta - Tôi", "Nhạc Trẻ Tuyển Chọn"),
+        ("An - Yên", "Thanh Xuân Vườn Trường"),
+    ],
+)
+def test_khong_khop_nham_vao_giua_mot_tu_khac(raw, channel):
+    """So bang TAP HOP TU chu khong bang chuoi con.
+
+    "ta" nam trong "tuyen" neu so chuoi con tho, va ham se tuong ten kenh la
+    nghe si roi dao nguoc mot cach vo co.
+    """
+    nghe_si, ten_bai = normalize_title(raw, channel)
+    assert (nghe_si, ten_bai) == tuple(raw.split(" - "))
