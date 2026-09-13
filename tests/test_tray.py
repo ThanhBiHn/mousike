@@ -6,7 +6,8 @@ import pytest  # noqa: E402
 from PySide6.QtWidgets import QSystemTrayIcon  # noqa: E402
 
 from musicplayer.library import Track  # noqa: E402
-from musicplayer.ui.tray import TrayIcon, ve_icon  # noqa: E402
+from musicplayer.ui.logo import icon_app  # noqa: E402
+from musicplayer.ui.tray import TrayIcon  # noqa: E402
 
 
 def make_track(title="Noi nay co anh", artist="Son Tung M-TP"):
@@ -33,11 +34,11 @@ def khay(qtbot):
 def test_icon_ve_ra_khong_rong(qapp):
     # Can qapp: QPixmap doi phai co QApplication ton tai truoc, khong thi Qt
     # sap cung chu khong nem ngoai le.
-    assert ve_icon().isNull() is False
+    assert icon_app().isNull() is False
 
 
 def test_icon_co_kich_thuoc_dung(qapp):
-    assert ve_icon(32).pixmap(32, 32).width() == 32
+    assert icon_app().pixmap(32, 32).width() == 32
 
 
 def test_khay_co_icon(khay):
@@ -45,7 +46,7 @@ def test_khay_co_icon(khay):
 
 
 def test_tooltip_mac_dinh_khi_chua_phat_gi(khay):
-    assert khay.toolTip() == "MusicPlayer"
+    assert khay.toolTip() == "Mousike"
 
 
 def test_tooltip_doi_theo_bai(khay):
@@ -57,7 +58,7 @@ def test_tooltip_doi_theo_bai(khay):
 def test_tooltip_ve_mac_dinh_khi_khong_con_bai(khay):
     khay.cap_nhat_bai(make_track())
     khay.cap_nhat_bai(None)
-    assert khay.toolTip() == "MusicPlayer"
+    assert khay.toolTip() == "Mousike"
 
 
 def test_nhan_nut_phat_doi_theo_trang_thai(khay):

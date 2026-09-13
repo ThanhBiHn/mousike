@@ -1,43 +1,12 @@
-from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap, QPolygonF
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from musicplayer.ui.theme import MAU
+from musicplayer.ui.logo import icon_app
 
-TOOLTIP_MAC_DINH = "MusicPlayer"
-
-
-def ve_icon(kich_thuoc: int = 64) -> QIcon:
-    """Ve icon khay bang code, khong kem file anh.
-
-    Ba ly do: dung bang mau san co trong theme.py, khong phai lo duong dan
-    file luc dong goi portable o Ke hoach 3, va khong them tai san nao vao
-    repo. Hinh don gian: mot hinh tron mau nhan voi tam giac phat o giua.
-    """
-    pm = QPixmap(kich_thuoc, kich_thuoc)
-    pm.fill(QColor(0, 0, 0, 0))
-
-    ho = QPainter(pm)
-    ho.setRenderHint(QPainter.RenderHint.Antialiasing)
-    ho.setPen(Qt.PenStyle.NoPen)
-
-    ho.setBrush(QColor(MAU["nhan"]))
-    le = kich_thuoc * 0.06
-    ho.drawEllipse(le, le, kich_thuoc - 2 * le, kich_thuoc - 2 * le)
-
-    ho.setBrush(QColor(MAU["nen"]))
-    c = kich_thuoc
-    tam_giac = QPolygonF(
-        [
-            QPointF(c * 0.40, c * 0.30),
-            QPointF(c * 0.40, c * 0.70),
-            QPointF(c * 0.72, c * 0.50),
-        ]
-    )
-    ho.drawPolygon(tam_giac)
-    ho.end()
-
-    return QIcon(pm)
+# Ten san pham la Mousike. Package Python van la musicplayer - ten san pham
+# khac ten goi la chuyen binh thuong, va doi package se churn moi import.
+TOOLTIP_MAC_DINH = "Mousike"
 
 
 class TrayIcon(QSystemTrayIcon):
@@ -58,7 +27,7 @@ class TrayIcon(QSystemTrayIcon):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setIcon(ve_icon())
+        self.setIcon(icon_app())
         self.setToolTip(TOOLTIP_MAC_DINH)
 
         menu = QMenu()
