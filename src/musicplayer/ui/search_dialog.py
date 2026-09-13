@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 from PySide6.QtWidgets import (
     QDialog,
@@ -13,13 +11,17 @@ from PySide6.QtWidgets import (
 
 from musicplayer.config import load_config
 from musicplayer.library import Library
+from musicplayer.paths import duong_deno, duong_ffmpeg
 from musicplayer.youtube_source import YouTubeSource, filter_results
 
 
 def _tao_source_that(library: Library) -> YouTubeSource:
     config = load_config(library.paths)
     return YouTubeSource(
-        config["youtube_api_key"], Path("ffmpeg"), config.get("js_runtimes")
+        config["youtube_api_key"],
+        duong_ffmpeg(),
+        config.get("js_runtimes"),
+        duong_deno(),
     )
 
 

@@ -11,7 +11,7 @@ o cap module, va co test canh dieu do.
 import sys
 from pathlib import Path
 
-from musicplayer.paths import AppPaths, resolve_paths
+from musicplayer.paths import AppPaths, resolve_paths, thu_muc_app
 
 CO_BAN_DONG_GOI = "--use-bundled-ytdlp"
 
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     if dung_ban_dong_goi:
         doi_so.remove(CO_BAN_DONG_GOI)
 
-    paths = resolve_paths(Path("."))
+    paths = resolve_paths(thu_muc_app())
     duong = chon_duong_ytdlp(paths, dung_ban_dong_goi)
     if duong is not None:
         sys.path.insert(0, str(duong))

@@ -2,11 +2,10 @@ import argparse
 import logging
 import sys
 import threading
-from pathlib import Path
 
 from musicplayer.config import load_config
 from musicplayer.library import Library, NewTrack
-from musicplayer.paths import resolve_paths
+from musicplayer.paths import duong_deno, duong_ffmpeg, resolve_paths, thu_muc_app
 from musicplayer.youtube_source import (
     DownloadFailed,
     SearchResult,
@@ -416,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("don", help="Don ban ghi mo coi va nhap lai file nhac la")
 
     args = parser.parse_args(argv)
-    paths = resolve_paths(Path("."))
+    paths = resolve_paths(thu_muc_app())
     config = load_config(paths)
     library = Library(paths)
 
@@ -435,7 +434,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Chua co khoa API. Dien vao {paths.config_path}")
         return 1
     source = YouTubeSource(
-        config["youtube_api_key"], Path("ffmpeg"), config.get("js_runtimes")
+        config["youtube_api_key"],
+        duong_ffmpeg(),
+        config.get("js_runtimes"),
+        duong_deno(),
     )
     return command_add(source, library, config, " ".join(args.query))
 

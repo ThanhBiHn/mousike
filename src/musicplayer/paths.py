@@ -1,4 +1,5 @@
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,38 @@ class AppPaths:
     @property
     def log_path(self) -> Path:
         return self.data_dir / "logs" / "app.log"
+
+
+def thu_muc_app() -> Path:
+    """Thu muc chua exe khi da dong bang, goc du an khi chay tu ma nguon.
+
+    KHONG dung Path("."): nguoi dung bam dup file exe tu File Explorer, hay mo
+    bang shortcut co "Start in" khac, thi thu muc hien hanh tro ve dau khong ai
+    biet - va data/ cung music/ mat theo, im lang, roi ve %APPDATA%.
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parent.parent.parent
+
+
+def thu_muc_kem() -> Path:
+    """Thu muc chua tai nguyen kem theo: ffmpeg, deno, extension.
+
+    Khac thu_muc_app: PyInstaller 6 do tai nguyen vao _internal/ chu khong dat
+    canh exe. sys._MEIPASS chi toi do.
+    """
+    noi_bo = getattr(sys, "_MEIPASS", None)
+    return Path(noi_bo) if noi_bo else thu_muc_app()
+
+
+def duong_ffmpeg() -> Path:
+    return thu_muc_kem() / "ffmpeg"
+
+
+def duong_deno() -> Path | None:
+    """Ban deno kem theo, hoac None de yt-dlp tu tim tren PATH."""
+    tep = thu_muc_kem() / "deno.exe"
+    return tep if tep.exists() else None
 
 
 def resolve_paths(base: Path) -> AppPaths:

@@ -85,10 +85,15 @@ def build_ydl_opts(
     ffmpeg_dir: Path,
     js_runtimes: list[str] | None = None,
     progress_hooks: list | None = None,
+    deno_path: Path | None = None,
 ) -> dict:
     # yt-dlp nhan js_runtimes la dict {ten: {cau hinh}}, khong phai list nhu co CLI.
     # Bat ca ba, yt-dlp tu dung cai nao tim thay tren may.
     runtimes = {name: {} for name in (js_runtimes or DEFAULT_JS_RUNTIMES)}
+    # Ban deno kem theo khong nam tren PATH nen phai chi thang duong dan. Chi
+    # chen vao muc deno da bat, khong tu bat them runtime nguoi dung da tat.
+    if deno_path is not None and "deno" in runtimes:
+        runtimes["deno"] = {"path": str(deno_path)}
     return {
         "format": "bestaudio[ext=m4a]/bestaudio/best",
         "outtmpl": str(outtmpl),
@@ -109,11 +114,16 @@ def build_ydl_opts(
 
 class YouTubeSource:
     def __init__(
-        self, api_key: str, ffmpeg_dir: Path, js_runtimes: list[str] | None = None
+        self,
+        api_key: str,
+        ffmpeg_dir: Path,
+        js_runtimes: list[str] | None = None,
+        deno_path: Path | None = None,
     ):
         self.api_key = api_key
         self.ffmpeg_dir = ffmpeg_dir
         self.js_runtimes = js_runtimes
+        self.deno_path = deno_path
         self._youtube = build("youtube", "v3", developerKey=api_key)
 
     def search(self, query: str, limit: int = 8) -> list[SearchResult]:
@@ -160,6 +170,7 @@ class YouTubeSource:
             self.ffmpeg_dir,
             getattr(self, "js_runtimes", None),
             progress_hooks,
+            getattr(self, "deno_path", None),
         )
 
         try:
