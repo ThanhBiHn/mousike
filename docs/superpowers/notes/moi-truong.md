@@ -287,3 +287,46 @@ getBoundingClientRect() khac 0. Cach nay chiu duoc ca id trung lan bo cuc doi.
 
 Da kiem chung bang cach chay dung doan code do tren trang YouTube that: nut
 hien ra 147x31, va goi chen() lan hai khong tao nut trung.
+
+## Kích thước bản đóng gói (đo 2026-09-13)
+
+| | Số thật |
+|---|---|
+| `dist/MusicPlayer` chưa nén | **553 MB** |
+| Sau khi nén zip | **199 MB** (38 giây) |
+
+Thiết kế tổng đoán 120–160 MB — sai khoảng ba lần rưỡi. Phần lớn là PySide6 và
+Qt, dù file `.spec` đã loại QtWebEngine, Qt3D, QtCharts, QtDataVisualization,
+QtQuick3D. Ba thứ kèm theo: ffmpeg 102 MB, ffprobe 102 MB, deno 97 MB.
+
+PyInstaller 6 đổ mọi thứ vào `dist/MusicPlayer/_internal/`, không đặt cạnh exe.
+Đây là lý do phải tách `thu_muc_app()` (chỗ đặt exe, nơi có `data/` và `music/`)
+khỏi `thu_muc_kem()` (`sys._MEIPASS`, nơi có ffmpeg và deno).
+
+PyInstaller **không chép file `.py` ra đĩa** — nó dịch sang bytecode rồi nhét
+vào `PYZ.pyz` bên trong exe. Muốn kiểm một mô đun có mặt hay không thì phải đọc
+PYZ (`CArchiveReader` rồi `ZlibArchiveReader`), tìm file `.py` trong `dist/` là
+tìm nhầm chỗ và sẽ luôn báo thiếu dù gói hoàn toàn lành.
+
+### Ba lỗi chỉ lộ khi chạy bản đóng gói
+
+Cả ba đều không có unit test nào bắt được; chỉ lộ khi build ra rồi chạy thật từ
+một thư mục khác.
+
+1. `resolve_paths(Path("."))` và `Path("ffmpeg")` — định vị theo thư mục hiện
+   hành. Chạy từ mã nguồn thì thư mục hiện hành gần như luôn là gốc dự án nên
+   không lộ. Bấm đúp file exe thì lộ.
+2. Bấm đúp file exe chết im lặng: `argparse` đặt `required=True`, không có lệnh
+   con thì in usage ra stderr rồi thoát mã 2 — bản `console=False` không có
+   stderr. Không cửa sổ, không lỗi, không gì cả.
+3. Gói mới build không có `data/` nên lần chạy đầu âm thầm rơi về `%APPDATA%`,
+   và thư mục `music/` người dùng chép theo cạnh exe thành vô hình.
+
+### yt-dlp vẫn cần ffprobe
+
+Code của dự án không gọi `ffprobe` ở đâu cả, nhưng yt-dlp thì có:
+`FFmpegMetadataPP.run()` gọi `_fixup_chapters()` vô điều kiện, và hàm đó gọi
+`ffprobe` bất cứ khi nào video có chương mà chương cuối thiếu `end_time`. Trình
+trích xuất YouTube dựng chương bằng `_extract_chapters_helper`, vốn chỉ đặt
+`start_time` và `title`. Nên mọi video có chương — mix, album, live set — sẽ tải
+hỏng nếu bỏ ffprobe. Đã đo trực tiếp, không suy đoán.
