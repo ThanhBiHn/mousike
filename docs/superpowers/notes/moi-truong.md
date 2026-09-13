@@ -58,3 +58,41 @@ trong log, ma chuoi do cung nam trong thong bao loi
 Tuc la provider hong hoan toan nhung script van bao OK.
 
 Da sua: chi doc dung dong `PO Token Providers:` va kiem tra khong co loi import.
+
+---
+
+## Kiem chung phat nhac (Ke hoach 2a)
+
+Ngay: 2026-09-13
+Ket qua: **PHAT DUOC m4a**
+
+| Thanh phan | Phien ban |
+|---|---|
+| PySide6 | 6.11.2 (wheel cp310-abi3, chay duoc tren 3.14) |
+| pytest-qt | 4.5.0 |
+| Thiet bi am thanh | Speakers (Realtek(R) Audio) |
+
+`QMediaPlayer` doc duoc AAC trong m4a: thoi luong bao dung 278291 ms va vi tri
+chay toi 4969 ms trong cua so 5 giay. Duong dan tuong doi lan tuyet doi deu mo
+duoc, ke ca khi ten thu muc va ten file co dau tieng Viet.
+
+### Ba cai bay Qt gap phai
+
+**1. Signal phai khai bao dung TEN kieu.** `QMediaPlayer.positionChanged` phat
+kieu `qlonglong`. Khai bao `Signal(int)` bi tu choi, va `Signal("qint64")` cung
+bi tu choi du qint64 voi qlonglong la mot kieu. PySide6 so khop chu ky theo dung
+ten chuoi, nen phai viet `Signal("qlonglong")`.
+
+**2. `stop()` phat luon `positionChanged(0)`.** Ban dau script kiem chung ghi
+"vi tri cuoi cung" thay vi "vi tri lon nhat", nen `player.stop()` goi truoc khi
+in da dat lai ve 0 va bao KHONG PHAT DUOC trong khi thuc te van phat tot. Da sua
+thanh ghi gia tri lon nhat.
+
+**3. `StoppedState` khong phan biet duoc het bai voi dung tay.** Chi duoc coi la
+het bai khi `mediaStatus` bang `EndOfMedia`. Nham cho nay se thanh tu nhay bai
+moi lan bam dung. Da co test rieng canh chung.
+
+### Canh bao vo hai
+
+Backend FFmpeg cua Qt in `hevc_mf could not create MFT` khi mo file chi co am
+thanh. No dang thu khoi tao bo giai ma video, khong anh huong gi.

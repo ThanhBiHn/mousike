@@ -8,4 +8,5 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 markers = [
     "network: test can goi mang that, chay bang: pytest -m network",
+    "audio: test can thiet bi am thanh that, bo qua bang: pytest -m 'not audio'",
 ]
