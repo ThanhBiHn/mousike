@@ -164,3 +164,17 @@ def test_bam_X_khong_duoc_xoa_token_sinh_sau_luc_nap_config(cua_so, library):
     cua_so.closeEvent(QCloseEvent())
 
     assert load_config(library.paths)["server_token"] == token
+
+
+def test_cua_so_thu_hep_duoc(qtbot, library):
+    """Cua so phai xep vua nua man hinh 1366 - do la thao tac snap thuong dung.
+
+    Con so nay khong phai cho dep: thanh ben rong 200 cong thanh phat co
+    nhieu widget co dinh, de nguyen thi be rong toi thieu troi len qua 700 va
+    khong con snap duoc nua.
+    """
+    w = tao_cua_so(qtbot, library)
+    w.show()
+    assert w.minimumWidth() <= 683, (
+        f"be rong toi thieu {w.minimumWidth()}px, khong snap duoc nua nam man 1366"
+    )

@@ -118,7 +118,7 @@ def test_trang_thai_doi_nhan_nut(bar):
 def test_dat_che_do_cap_nhat_nut(bar):
     bar.dat_che_do(shuffle=True, repeat="all")
     assert bar.nut_ngau_nhien.isChecked() is True
-    assert "tất cả" in bar.nut_lap.text()
+    assert bar.nut_lap.isChecked() is True
     bar.dat_che_do(shuffle=False, repeat="off")
     assert bar.nut_ngau_nhien.isChecked() is False
 
@@ -127,4 +127,61 @@ def test_dat_che_do_khong_vong_lai_tin_hieu(bar):
     nhan = []
     bar.yeu_cau_ngau_nhien.connect(lambda v: nhan.append(v))
     bar.dat_che_do(shuffle=True, repeat="off")
+    assert nhan == []
+
+
+def test_nut_dung_bieu_tuong_khong_dung_ascii(bar):
+    """|< va >| la ky tu ASCII gia lam bieu tuong. Rieng ~ la ngau nhien thi
+    khong ai doan duoc."""
+    from musicplayer.ui import icons
+
+    assert bar.nut_truoc.text() == icons.nhan("truoc")
+    assert bar.nut_sau.text() == icons.nhan("sau")
+    assert bar.nut_ngau_nhien.text() == icons.nhan("ngau_nhien")
+    for nut in (bar.nut_truoc, bar.nut_sau, bar.nut_ngau_nhien):
+        assert nut.text() not in ("|<", ">|", "~")
+
+
+def test_nut_lap_la_bieu_tuong_chu_khong_phai_nhan_chu(bar):
+    """'lap: tat' la mot nhan chu - trong nhu thong tin, khong trong nhu thu
+    bam duoc. Trang thai the hien bang bieu tuong va trang thai check."""
+    from musicplayer.ui import icons
+
+    bar.dat_che_do(False, "off")
+    assert bar.nut_lap.text() == icons.nhan("lap")
+    assert bar.nut_lap.isChecked() is False
+
+    bar.dat_che_do(False, "all")
+    assert bar.nut_lap.text() == icons.nhan("lap")
+    assert bar.nut_lap.isChecked() is True
+
+    bar.dat_che_do(False, "one")
+    assert bar.nut_lap.text() == icons.nhan("lap_mot")
+    assert bar.nut_lap.isChecked() is True
+
+    assert "lặp" not in bar.nut_lap.text()
+
+
+def test_nut_phat_doi_bieu_tuong_theo_trang_thai(bar):
+    from musicplayer.ui import icons
+
+    bar.dat_trang_thai("playing")
+    assert bar.nut_phat.text() == icons.nhan("pause")
+    bar.dat_trang_thai("paused")
+    assert bar.nut_phat.text() == icons.nhan("play")
+
+
+def test_co_nhan_loa_canh_thanh_am_luong(bar):
+    """Khong co bieu tuong loa thi nhin luot de nham thanh am luong voi thanh
+    tua thu hai."""
+    from musicplayer.ui import icons
+
+    assert bar.nhan_loa.text() == icons.nhan("loa")
+
+
+def test_dat_che_do_lap_khong_vong_lai_tin_hieu(bar):
+    """nut_lap nay co checkable nen setChecked se phat toggled neu khong chan."""
+    nhan = []
+    bar.yeu_cau_lap.connect(lambda: nhan.append(1))
+    bar.dat_che_do(False, "all")
     assert nhan == []
