@@ -15,8 +15,8 @@ def thanh(qtbot):
     return s
 
 
-def test_co_du_ba_muc(thanh):
-    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai"]
+def test_co_du_bon_muc(thanh):
+    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
 
 
 def test_mac_dinh_chon_muc_dau(thanh):
@@ -101,3 +101,7 @@ def test_muc_dang_chon_khong_co_o_toi_quanh_chu(qtbot):
         if anh.pixelColor(x, y) == nen
     ]
     assert lac == [], f"co {len(lac)} diem mau nen lot vao muc dang chon"
+
+
+def test_co_muc_cai_dat_o_cuoi(thanh):
+    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]

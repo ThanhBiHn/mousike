@@ -21,6 +21,7 @@ from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
 from musicplayer.ui.logo import icon_app
 from musicplayer.ui.player_bar import PlayerBar
 from musicplayer.ui.search_page import SearchPage
+from musicplayer.ui.settings_page import SettingsPage
 from musicplayer.ui.sidebar import Sidebar
 from musicplayer.ui.style import sinh_qss
 from musicplayer.ui.theme import SO_DO
@@ -94,10 +95,18 @@ class MainWindow(QMainWindow):
         self.trang_tim = SearchPage(library)
         self.trang_tim.da_xep_hang.connect(self.nap_lai_hang_doi)
 
+        self.trang_cai_dat = SettingsPage(library)
+        self.trang_cai_dat.dat_nguon_chan(
+            dang_phat=lambda: self.playback.player.state == "playing",
+            dang_tai=self._con_bai_dang_tai,
+        )
+        self.trang_cai_dat.da_doi_thu_muc.connect(self.nap_lai_danh_sach)
+
         self.chong = QStackedWidget()
         self.chong.addWidget(self.chong_danh_sach)
         self.chong.addWidget(self.bang_tai)
         self.chong.addWidget(self.trang_tim)
+        self.chong.addWidget(self.trang_cai_dat)
 
         giua = QVBoxLayout()
         giua.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], 0)
@@ -183,6 +192,9 @@ class MainWindow(QMainWindow):
             self.chong.setCurrentWidget(self.bang_tai)
         elif ten == "tim":
             self.chong.setCurrentWidget(self.trang_tim)
+        elif ten == "cai_dat":
+            self.chong.setCurrentWidget(self.trang_cai_dat)
+            self.trang_cai_dat.nap_lai_dung_luong()
         else:
             self.chong.setCurrentWidget(self.chong_danh_sach)
 
@@ -194,8 +206,19 @@ class MainWindow(QMainWindow):
         # O loc chi loc thu vien. Truoc ban nay no van HIEN o trang Dang tai,
         # noi no khong lam gi ca - chi bi lam mo di.
         self.o_tim.setVisible(ten in ("tat_ca", "gan_day"))
-        self.nut_them.setVisible(ten != "tim")
+        self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
         self.nap_lai_danh_sach()
+
+    def _con_bai_dang_tai(self) -> bool:
+        manager = getattr(self, "download_manager", None)
+        if manager is None:
+            return False
+        from musicplayer.queue_store import TrangThai
+
+        return any(
+            m.status in (TrangThai.CHO, TrangThai.DANG_TAI)
+            for m in manager.queue_store.tat_ca()
+        )
 
     def _on_loc(self, chu: str) -> None:
         self.nap_lai_danh_sach()

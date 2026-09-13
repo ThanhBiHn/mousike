@@ -167,8 +167,8 @@ def test_qss_duoc_gan_vao_cua_so(cua_so):
     assert MAU["nhan"] in cua_so.styleSheet()
 
 
-def test_sidebar_co_dung_ba_muc(cua_so):
-    assert cua_so.sidebar.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai"]
+def test_sidebar_co_dung_bon_muc(cua_so):
+    assert cua_so.sidebar.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
 
 
 def test_doi_sang_muc_dang_tai_thi_doi_trang(cua_so):
@@ -234,3 +234,20 @@ def test_nut_them_nhac_nam_sat_phai_ke_ca_khi_an_o_loc(cua_so):
     cua_so.doi_muc("dang_tai")
     le_phai = cua_so.chong.geometry().right()
     assert cua_so.nut_them.geometry().right() >= le_phai - 30
+
+
+def test_doi_sang_muc_cai_dat_thi_doi_trang(cua_so):
+    cua_so.show()
+    cua_so.doi_muc("cai_dat")
+    assert cua_so.chong.currentWidget() is cua_so.trang_cai_dat
+    assert not cua_so.o_tim.isVisible()
+    assert not cua_so.nut_them.isVisible()
+
+
+def test_trang_cai_dat_biet_hoi_trang_thai_phat(cua_so):
+    """Khong noi hai nguon chan thi trang Cai dat cho doi thu muc trong luc
+    dang phat, va file dang mo bi Windows khoa."""
+    cua_so.show()
+    assert cua_so.trang_cai_dat.ly_do_khong_doi_duoc() == ""
+    cua_so.playback.play_index(0)
+    assert cua_so.trang_cai_dat.ly_do_khong_doi_duoc() != ""

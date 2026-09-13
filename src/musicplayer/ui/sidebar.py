@@ -33,6 +33,7 @@ MUC = (
     ("tat_ca", "Tất cả bài hát", "nhac"),
     ("gan_day", "Nghe gần đây", "gan_day"),
     ("dang_tai", "Đang tải", "tai"),
+    ("cai_dat", "Cài đặt", "cai_dat"),
 )
 
 CO_DAU = 28
@@ -69,8 +70,17 @@ class Sidebar(QWidget):
         cot_muc = QVBoxLayout()
         cot_muc.setContentsMargins(SO_DO["le_nho"], 0, SO_DO["le_nho"], 0)
         cot_muc.setSpacing(2)
-        for khoa, nhan, ten_icon in MUC:
+        for khoa, nhan, ten_icon in MUC[:-1]:
             cot_muc.addWidget(self._tao_muc(khoa, nhan, ten_icon))
+
+        # Cai dat tach khoi ba muc kia va day xuong day: no khong phai mot cho
+        # de xem nhac, gop chung vao la bat mat tim moi lan.
+        cot_duoi = QVBoxLayout()
+        cot_duoi.setContentsMargins(
+            SO_DO["le_nho"], 0, SO_DO["le_nho"], SO_DO["le_nho"]
+        )
+        khoa, nhan, ten_icon = MUC[-1]
+        cot_duoi.addWidget(self._tao_muc(khoa, nhan, ten_icon))
 
         goc = QVBoxLayout(self)
         goc.setContentsMargins(0, 0, 0, 0)
@@ -78,6 +88,7 @@ class Sidebar(QWidget):
         goc.addLayout(hang_dau)
         goc.addLayout(cot_muc)
         goc.addStretch(1)
+        goc.addLayout(cot_duoi)
 
         self._to_mau()
 
