@@ -1,16 +1,29 @@
+from pathlib import Path
+
 import pytest
 
 from musicplayer.ui import icons
 
 
-def test_moi_ma_deu_co_trong_font(qapp):
-    """Mot ma khong co trong font se ve ra o vuong rong, khong ai bao loi."""
-    from PySide6.QtGui import QFontMetrics
+TEP_FONT = Path(r"C:\Windows\Fonts\segmdl2.ttf")
 
-    if not icons.co_font_icon():
-        pytest.skip("May nay khong co font Segoe MDL2 Assets")
-    fm = QFontMetrics(icons.font_icon(14))
-    thieu = [ten for ten, ma in icons.MA.items() if not fm.inFont(chr(ma))]
+
+def test_moi_ma_deu_co_trong_font(qapp):
+    """Mot ma khong co trong font se ve ra o vuong rong, khong ai bao loi.
+
+    Doc THANG file font bang QRawFont chu khong hoi QFontDatabase. Ly do: nhieu
+    module test dat QT_QPA_PLATFORM=offscreen luc import, ma pytest import moi
+    module luc thu thap - nen ca bo test chay offscreen, noi QFontDatabase tra
+    ve 0 ho chu. Ban dau test nay hoi QFontDatabase va bi bo qua im lang trong
+    ca bo, tuc la phep canh manh nhat cua module nay khong he chay.
+    """
+    from PySide6.QtGui import QRawFont
+
+    if not TEP_FONT.exists():
+        pytest.skip(f"May nay khong co {TEP_FONT}")
+    rf = QRawFont(str(TEP_FONT), 16.0)
+    assert rf.isValid()
+    thieu = [ten for ten, ma in icons.MA.items() if not rf.supportsCharacter(ma)]
     assert thieu == [], f"font thieu glyph cho: {thieu}"
 
 
