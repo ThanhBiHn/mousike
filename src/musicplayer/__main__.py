@@ -8,12 +8,26 @@ chen sys.path o do la qua muon. Nen file nay khong duoc import musicplayer.cli
 o cap module, va co test canh dieu do.
 """
 
+import os
 import sys
 from pathlib import Path
 
 from musicplayer.paths import AppPaths, resolve_paths, thu_muc_app
 
 CO_BAN_DONG_GOI = "--use-bundled-ytdlp"
+LENH_MAC_DINH = "gui"
+
+
+def _bao_ve_luong_ra() -> None:
+    """Ban dong bang dung console=False khong co stdout/stderr - chung la None.
+
+    print() vao None nem AttributeError. Mot cau print lac o duong nao do se
+    lam app chet ma khong de lai gi. Nhat ky that di qua cai_dat_log vao
+    data/logs/app.log chu khong qua hai luong nay.
+    """
+    for ten in ("stdout", "stderr"):
+        if getattr(sys, ten, None) is None:
+            setattr(sys, ten, open(os.devnull, "w", encoding="utf-8"))
 
 
 def chon_duong_ytdlp(paths: AppPaths, dung_ban_dong_goi: bool) -> Path | None:
@@ -45,20 +59,28 @@ def chon_duong_ytdlp(paths: AppPaths, dung_ban_dong_goi: bool) -> Path | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _bao_ve_luong_ra()
+
     doi_so = list(sys.argv[1:] if argv is None else argv)
     dung_ban_dong_goi = CO_BAN_DONG_GOI in doi_so
     if dung_ban_dong_goi:
         doi_so.remove(CO_BAN_DONG_GOI)
+    # Bam dup file exe la cach nguoi dung se mo app, va luc do khong co doi so
+    # nao. argparse dat required=True nen no se in usage roi thoat ma 2 - ban
+    # console=False khong co stderr de in, thanh ra chet im lang.
+    if not doi_so:
+        doi_so = [LENH_MAC_DINH]
 
     paths = resolve_paths(thu_muc_app())
     duong = chon_duong_ytdlp(paths, dung_ban_dong_goi)
     if duong is not None:
         sys.path.insert(0, str(duong))
 
-    # Import SAU khi da chen sys.path.
-    from musicplayer.cli import main as cli_main
+    # Import SAU khi da chen sys.path. Lay ca mo dun chu khong lay thang ham:
+    # test can thay duoc ham nay bang monkeypatch.
+    from musicplayer import cli
 
-    return cli_main(doi_so)
+    return cli.main(doi_so)
 
 
 if __name__ == "__main__":

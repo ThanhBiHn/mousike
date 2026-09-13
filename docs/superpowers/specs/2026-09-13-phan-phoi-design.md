@@ -56,7 +56,9 @@ Quyết định: **giữ `ffprobe.exe`**. Đường tải nhạc vốn đã là 
 app — PO token, JS runtime, yt-dlp đổi liên tục. Không chêm thêm rủi ro để bớt 102 MB
 trong một gói vốn đã cỡ 1 GB.
 
-Con số thật sẽ được đo sau khi build và ghi vào ghi chép, không đoán trước.
+**Số thật, đo sau khi build: 553 MB** (thư mục `dist/MusicPlayer`, chưa nén).
+Thiết kế tổng đoán 120–160 MB — sai khoảng ba lần rưỡi. Phần lớn là PySide6 và Qt,
+dù file `.spec` đã loại QtWebEngine, Qt3D, QtCharts, QtDataVisualization, QtQuick3D.
 
 ### 3.3 Phần này không chứng minh được bằng unit test
 
@@ -65,6 +67,26 @@ Ba kế hoạch trước có test tự động làm xương sống. Phần này 
 Cái làm được: script kiểm chứng đọc thư mục build và khẳng định các mảnh quan trọng có mặt, cộng với chạy thật file exe từ một thư mục khác.
 
 Cái **không** làm được: chứng minh nó chạy trên máy khác. Đó là việc người dùng phải thử.
+
+### 3.4 Ba lỗi chỉ lộ ra khi chạy bản đóng gói
+
+Không có unit test nào bắt được ba lỗi dưới đây; cả ba chỉ lộ khi build ra rồi
+chạy thật từ một thư mục khác.
+
+1. **Định vị theo thư mục hiện hành.** `resolve_paths(Path("."))` và
+   `Path("ffmpeg")` chạy đúng khi làm việc từ mã nguồn vì thư mục hiện hành
+   gần như luôn là gốc dự án. Bấm đúp file exe thì không. Đã thay bằng
+   `thu_muc_app()` / `thu_muc_kem()`; `thu_muc_kem()` phải tách riêng vì
+   PyInstaller 6 đổ tài nguyên vào `_internal/` chứ không đặt cạnh exe.
+2. **Bấm đúp file exe thì chết im lặng.** `argparse` đặt `required=True`, không
+   có lệnh con thì nó in usage ra stderr rồi thoát mã 2 — mà bản `console=False`
+   không có stderr. Đã cho không đối số nghĩa là `gui`, và thay `sys.stdout`
+   / `sys.stderr` bằng chỗ trống khi chúng là `None`.
+3. **Gói không có sẵn `data/` thì không portable.** `resolve_paths` lấy sự tồn
+   tại của `data/` làm dấu hiệu; gói mới build không có nó nên lần chạy đầu âm
+   thầm rơi về `%APPDATA%`, và thư mục `music/` người dùng chép theo thành vô
+   hình. Đã đo thật và thấy đúng như vậy. Script build nay tạo sẵn `data/` và
+   `music/` cạnh exe.
 
 ## 4. Kiến trúc
 
