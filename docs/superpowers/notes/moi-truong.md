@@ -106,3 +106,29 @@ duoc 4969 ms vao `app_state`. Toan bo 83 test dat.
 **Chua kiem chung duoc bang may:** co nghe thay tieng that khong, va cac phim
 dieu khien (cach, n, p, s, r, cong, tru, q) co chay dung khong. Hai thu nay
 can nguoi ngoi truoc may bam thu.
+
+---
+
+## Kiem chung giao dien (Ke hoach 2b-1)
+
+Ngay: 2026-09-13
+Ket qua: **SAN SANG**
+
+| Phep thu | Ket qua |
+|---|---|
+| Widget chay voi QT_QPA_PLATFORM=offscreen | OK |
+| Qt doc duoc webp | OK |
+| Nap anh bia that FN7ALfpGxiI.webp | OK, 1280x720 |
+| QPainter ve dung mau lay tu Python | OK |
+
+**Rui ro so mot cua spec da tu tan.** Spec lo Qt khong doc duoc webp va da
+chuan bi loi thoat chuyen anh bia sang jpg. Thuc te plugin anh cua PySide6
+co san webp, nen khong can chuyen gi.
+
+Danh sach dinh dang Qt doc duoc tren may nay: bmp, cur, gif, icns, ico, jfif,
+jpeg, jpg, pbm, pdf, pgm, png, ppm, svg, svgz, tga, tif, tiff, wbmp, webp,
+xbm, xpm.
+
+**QStyle.StateFlag chu khong phai QStyleOptionViewItem.StateFlag.** Lop
+QStyleOptionViewItem khong co thuoc tinh StateFlag; co trang thai nam o QStyle.
+Viet nham se nem AttributeError ngay lan ve dau tien.
