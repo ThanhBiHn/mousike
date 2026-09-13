@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "MusicPlayer - Them vao thu vien",
+  "version": "1.0",
+  "description": "Them video YouTube dang xem vao thu vien MusicPlayer.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:47823/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
