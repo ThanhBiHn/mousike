@@ -63,6 +63,9 @@ class PlayerBar(QWidget):
             n.setFont(font_icon(co))
             n.setCursor(Qt.CursorShape.PointingHandCursor)
             n.setFlat(True)
+            # Khong nhan tieu diem: khung tieu diem net dut quanh nut dieu
+            # khien trong nhu mot loi ve.
+            n.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             return n
 
         self.nut_truoc = _nut_phang("truoc")
@@ -71,6 +74,8 @@ class PlayerBar(QWidget):
         self.nut_phat.setObjectName("nut_phat")
         self.nut_phat.setFont(font_icon(12))
         self.nut_phat.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_phat.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.nut_phat.setFixedSize(38, 38)
         self.nut_sau = _nut_phang("sau")
         self.nut_sau.setToolTip("Bài sau")
 

@@ -1,0 +1,72 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+from musicplayer.ui.sidebar import Sidebar  # noqa: E402
+from musicplayer.ui.theme import MAU, SO_DO  # noqa: E402
+
+
+@pytest.fixture
+def thanh(qtbot):
+    s = Sidebar()
+    qtbot.addWidget(s)
+    return s
+
+
+def test_co_du_ba_muc(thanh):
+    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai"]
+
+
+def test_mac_dinh_chon_muc_dau(thanh):
+    assert thanh.khoa_dang_chon() == "tat_ca"
+
+
+def test_bam_thi_phat_tin_hieu(thanh, qtbot):
+    with qtbot.waitSignal(thanh.da_chon, timeout=1000) as bat:
+        thanh._nut["gan_day"].click()
+    assert bat.args == ["gan_day"]
+
+
+def test_chon_bang_code_khong_phat_tin_hieu(thanh):
+    """Cua so chinh goi chon() de dong bo giao dien sau khi tu doi trang.
+
+    Khong chan tin hieu thi no thanh mot lan bam gia, va doi_muc goi vong lai
+    chinh no.
+    """
+    nhan = []
+    thanh.da_chon.connect(nhan.append)
+    thanh.chon("dang_tai")
+    assert nhan == []
+    assert thanh.khoa_dang_chon() == "dang_tai"
+
+
+def test_chi_mot_muc_duoc_chon_mot_luc(thanh):
+    thanh.chon("gan_day")
+    da_chon = [k for k, n in thanh._nut.items() if n.isChecked()]
+    assert da_chon == ["gan_day"]
+
+
+def test_muc_dang_chon_doi_mau_sang_mau_nhan(thanh):
+    thanh.chon("gan_day")
+    assert thanh._nhan_chu["gan_day"].palette().windowText().color().name() == (
+        MAU["nhan"]
+    )
+    assert thanh._nhan_chu["tat_ca"].palette().windowText().color().name() == (
+        MAU["chu_vua"]
+    )
+
+
+def test_khoa_la_thi_khong_nem(thanh):
+    thanh.chon("khong-co-khoa-nay")
+    assert thanh.khoa_dang_chon() == "tat_ca"
+
+
+def test_rong_dung_so_do(thanh):
+    assert thanh.width() == SO_DO["sidebar_rong"]
+
+
+def test_co_dau_mousike_va_ten_app(thanh):
+    assert thanh.nhan_ten_app.text() == "Mousike"
+    assert not thanh.nhan_logo.pixmap().isNull()

@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 
 from musicplayer.library import Library  # noqa: E402
 from musicplayer.paths import resolve_paths  # noqa: E402
-from musicplayer.ui.search_dialog import SearchDialog, YouTubeWorker  # noqa: E402
+from musicplayer.ui.search_page import SearchPage, YouTubeWorker  # noqa: E402
 from musicplayer.youtube_source import SearchResult  # noqa: E402
 
 
@@ -33,7 +33,7 @@ def library(tmp_path):
 
 
 def tao_hop(qtbot, library, xep_hang=None, nguon=None):
-    d = SearchDialog(
+    d = SearchPage(
         library,
         tao_source=lambda: nguon or SourceGia(),
         xep_hang=xep_hang or (lambda vid, ten: True),
@@ -52,13 +52,13 @@ def hop(qtbot, library):
 def test_tim_thi_hien_ket_qua(hop, qtbot):
     hop.o_tim.setText("bai")
     hop.nut_tim.click()
-    qtbot.waitUntil(lambda: hop.danh_sach.count() == 2, timeout=5000)
+    qtbot.waitUntil(lambda: hop._model.rowCount() == 2, timeout=5000)
 
 
 def test_tim_chuoi_rong_thi_khong_goi_gi(hop):
     hop.o_tim.setText("   ")
     hop.nut_tim.click()
-    assert hop.danh_sach.count() == 0
+    assert hop._model.rowCount() == 0
 
 
 def test_tim_that_bai_thi_bao(qtbot, library):
@@ -78,9 +78,9 @@ def test_chon_roi_bam_thi_xep_hang(qtbot, library):
     )
     d.o_tim.setText("bai")
     d.nut_tim.click()
-    qtbot.waitUntil(lambda: d.danh_sach.count() == 2, timeout=5000)
+    qtbot.waitUntil(lambda: d._model.rowCount() == 2, timeout=5000)
 
-    d.danh_sach.setCurrentRow(0)
+    d.danh_sach.setCurrentIndex(d._model.index(0, 0))
     with qtbot.waitSignal(d.da_xep_hang, timeout=2000):
         d.nut_tai.click()
     assert da_xep == [("v1", "Bai mot")]
@@ -91,9 +91,9 @@ def test_xep_hang_that_bai_thi_bao_ro(qtbot, library):
     d = tao_hop(qtbot, library, xep_hang=lambda vid, ten: False)
     d.o_tim.setText("bai")
     d.nut_tim.click()
-    qtbot.waitUntil(lambda: d.danh_sach.count() == 2, timeout=5000)
+    qtbot.waitUntil(lambda: d._model.rowCount() == 2, timeout=5000)
 
-    d.danh_sach.setCurrentRow(0)
+    d.danh_sach.setCurrentIndex(d._model.index(0, 0))
     d.nut_tai.click()
     assert "đã có" in d.nhan_trang_thai.text().lower()
     d.close()
@@ -153,3 +153,30 @@ def test_worker_khong_cham_database():
     dung = _ten_worker_dung_toi()
     for cam in ("Library", "library", "NewTrack", "add", "exists"):
         assert cam not in dung, f"Worker dang cham database: {cam}"
+
+
+def test_la_widget_khong_phai_hop_thoai(hop):
+    """Hop thoai duoc Windows cap cho mot thanh tieu de rieng - hai lop chrome
+    long nhau trong cung mot app. Trang thi khong."""
+    from PySide6.QtWidgets import QDialog, QWidget
+
+    assert isinstance(hop, QWidget)
+    assert not isinstance(hop, QDialog)
+
+
+def test_chua_go_gi_thi_hien_loi_moi_chu_khong_phai_o_den(hop):
+    assert hop.chong.currentWidget() is hop.rong
+    assert "Enter" in hop.rong.nhan_tieu_de.text()
+
+
+def test_tim_khong_ra_thi_noi_ro(hop):
+    hop._on_co_ket_qua([])
+    assert hop.chong.currentWidget() is hop.rong
+    assert "Không tìm thấy" in hop.rong.nhan_tieu_de.text()
+
+
+def test_co_ket_qua_thi_hien_danh_sach(hop):
+    from musicplayer.youtube_source import SearchResult
+
+    hop._on_co_ket_qua([SearchResult("v9", "Bai chin", "Kenh C", 100, 5)])
+    assert hop.chong.currentWidget() is hop.danh_sach

@@ -168,19 +168,48 @@ def test_qss_duoc_gan_vao_cua_so(cua_so):
 
 
 def test_sidebar_co_dung_ba_muc(cua_so):
-    assert cua_so.sidebar.count() == 3
+    assert cua_so.sidebar.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai"]
 
 
 def test_doi_sang_muc_dang_tai_thi_doi_trang(cua_so):
+    cua_so.show()
     cua_so.doi_muc("dang_tai")
     assert cua_so.chong.currentWidget() is cua_so.bang_tai
-    # O loc chi loc thu vien, khong loc hang doi tai.
-    assert cua_so.o_tim.isEnabled() is False
+    # O loc chi loc thu vien. Truoc ban nay no van HIEN o day, noi no khong lam
+    # gi ca - chi bi lam mo di.
+    assert not cua_so.o_tim.isVisible()
 
 
 def test_quay_lai_muc_thu_vien_thi_ve_danh_sach_bai(cua_so):
+    cua_so.show()
     cua_so.doi_muc("dang_tai")
     cua_so.doi_muc("tat_ca")
-    assert cua_so.chong.currentWidget() is cua_so.danh_sach
-    assert cua_so.o_tim.isEnabled() is True
+    assert cua_so.chong.currentWidget() is cua_so.chong_danh_sach
+    assert cua_so.chong_danh_sach.currentWidget() is cua_so.danh_sach
+    assert cua_so.o_tim.isVisible()
     assert cua_so.danh_sach.model().rowCount() == 3
+
+
+def test_bam_them_nhac_thi_sang_trang_tim_chu_khong_mo_hop_thoai(cua_so):
+    cua_so.show()
+    cua_so._on_them_nhac()
+    assert cua_so.chong.currentWidget() is cua_so.trang_tim
+    assert not cua_so.o_tim.isVisible()
+    assert cua_so.sidebar.khoa_dang_chon() == ""
+
+
+def test_thu_vien_trong_thi_hien_loi_moi_chu_khong_phai_o_den(cua_so):
+    cua_so.show()
+    cua_so.danh_sach.dat_tracks([])
+    cua_so._cap_nhat_rong(0, "")
+    assert cua_so.chong_danh_sach.currentWidget() is cua_so.rong_thu_vien
+    assert cua_so.rong_thu_vien.nut.isVisible()
+
+
+def test_loc_khong_khop_thi_nhac_lai_chu_da_go_va_an_nut(cua_so):
+    """Bam "Them nhac" luc nay la vo nghia: van de la chu dang loc."""
+    cua_so.show()
+    cua_so._cap_nhat_rong(0, "xyz")
+    assert cua_so.chong_danh_sach.currentWidget() is cua_so.rong_thu_vien
+    assert "xyz" in cua_so.rong_thu_vien.nhan_tieu_de.text()
+    assert not cua_so.rong_thu_vien.nut.isVisible()

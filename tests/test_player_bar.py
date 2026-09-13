@@ -185,3 +185,30 @@ def test_dat_che_do_lap_khong_vong_lai_tin_hieu(bar):
     bar.yeu_cau_lap.connect(lambda: nhan.append(1))
     bar.dat_che_do(False, "all")
     assert nhan == []
+
+
+def test_nut_phat_dung_hinh_tron(qtbot, tmp_path):
+    """QSS ap max-width len vung NOI DUNG chu khong len widget, nen padding
+    cua luat QPushButton chung cong them vao. Da do that: nut ra 62x52 thay vi
+    38x38, va bo goc 19px tren hop do thanh hinh chu nhat bo tron."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    from musicplayer.ui.style import sinh_qss
+
+    # Dung rieng chu khong doi cha cua fixture: doi cha lam qtbot khong don
+    # dep duoc widget nua va teardown nem RuntimeError.
+    goc = QWidget()
+    qtbot.addWidget(goc)
+    thanh = PlayerBar(BoNhoDemAnhBia(tmp_path))
+    QVBoxLayout(goc).addWidget(thanh)
+    goc.setStyleSheet(sinh_qss())
+    goc.show()
+    assert thanh.nut_phat.width() == thanh.nut_phat.height() == 38
+
+
+def test_nut_dieu_khien_khong_nhan_tieu_diem(bar):
+    """Khung tieu diem net dut quanh nut dieu khien trong nhu mot loi ve."""
+    from PySide6.QtCore import Qt
+
+    for nut in (bar.nut_truoc, bar.nut_phat, bar.nut_sau, bar.nut_lap):
+        assert nut.focusPolicy() == Qt.FocusPolicy.NoFocus

@@ -23,11 +23,14 @@ QLabel#ten_app {{
 
 QPushButton#muc_sidebar {{
     background-color: transparent;
+    /* Vien trai trong suot khi khong chon: giu nguyen be rong de chu khong
+       nhay sang phai mot chut luc doi muc. */
     border: none;
+    border-left: 3px solid transparent;
     color: {chu_vua};
     text-align: left;
-    padding: 9px {le}px;
     border-radius: {bo_goc}px;
+    outline: none;
 }}
 
 QPushButton#muc_sidebar:hover {{
@@ -37,6 +40,7 @@ QPushButton#muc_sidebar:hover {{
 
 QPushButton#muc_sidebar:checked {{
     background-color: {nen_chon};
+    border-left: 3px solid {nhan};
     color: {nhan};
     font-weight: 600;
 }}
@@ -124,11 +128,11 @@ QPushButton#nut_phang:checked {{
 QPushButton#nut_phat {{
     background-color: {nhan};
     color: {tren_nhan};
+    /* padding: 0 la bat buoc. QSS ap max-width len vung NOI DUNG chu khong
+       len widget, nen padding cua luat QPushButton chung cong them vao: da do
+       that, nut ra 62x52 thay vi 38x38 va bo goc 19px thanh hinh chu nhat. */
+    padding: 0;
     border-radius: 19px;
-    min-width: 38px;
-    max-width: 38px;
-    min-height: 38px;
-    max-height: 38px;
 }}
 
 QPushButton#nut_phat:hover {{

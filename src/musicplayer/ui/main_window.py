@@ -2,8 +2,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QPushButton,
     QStackedWidget,
@@ -17,8 +15,12 @@ from musicplayer.playback import Playback
 from musicplayer.queue import RepeatMode
 from musicplayer.ui.covers import BoNhoDemAnhBia
 from musicplayer.ui.download_panel import DownloadPanel
+from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
+from musicplayer.ui.logo import icon_app
 from musicplayer.ui.player_bar import PlayerBar
+from musicplayer.ui.search_page import SearchPage
+from musicplayer.ui.sidebar import Sidebar
 from musicplayer.ui.style import sinh_qss
 from musicplayer.ui.theme import SO_DO
 from musicplayer.ui.track_list import TrackListView
@@ -42,29 +44,21 @@ class MainWindow(QMainWindow):
         self.muc_hien_tai = "tat_ca"
         self.cache = BoNhoDemAnhBia(library.paths.covers_dir)
 
-        self.setWindowTitle("MusicPlayer")
+        self.setWindowTitle("Mousike")
+        self.setWindowIcon(icon_app())
         self.resize(900, 600)
         self.setStyleSheet(sinh_qss())
 
-        self.sidebar = QListWidget()
-        self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(SO_DO["sidebar_rong"])
-        for ten_hien, khoa in (
-            ("Tất cả bài hát", "tat_ca"),
-            ("Nghe gần đây", "gan_day"),
-            ("Đang tải", "dang_tai"),
-        ):
-            muc = QListWidgetItem(ten_hien)
-            muc.setData(Qt.ItemDataRole.UserRole, khoa)
-            self.sidebar.addItem(muc)
-        self.sidebar.setCurrentRow(0)
-        self.sidebar.currentItemChanged.connect(self._on_doi_sidebar)
+        self.sidebar = Sidebar()
+        self.sidebar.da_chon.connect(self.doi_muc)
 
         self.o_tim = QLineEdit()
         self.o_tim.setPlaceholderText("Lọc trong thư viện...")
         self.o_tim.textChanged.connect(self._on_loc)
 
-        self.nut_them = QPushButton("+ Thêm nhạc")
+        self.nut_them = QPushButton("Thêm nhạc")
+        self.nut_them.setObjectName("nut_chinh")
+        self.nut_them.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_them.clicked.connect(self._on_them_nhac)
 
         hang_tren = QHBoxLayout()
@@ -74,10 +68,25 @@ class MainWindow(QMainWindow):
         self.danh_sach = TrackListView(self.cache)
         self.danh_sach.yeu_cau_phat.connect(self._on_yeu_cau_phat)
 
+        self.rong_thu_vien = TrangThaiRong(
+            "Chưa có bài nào",
+            "Thêm bài đầu tiên từ YouTube",
+            nhan_nut="Thêm nhạc",
+            co_logo=True,
+        )
+        self.rong_thu_vien.da_bam.connect(self._on_them_nhac)
+        self.chong_danh_sach = QStackedWidget()
+        self.chong_danh_sach.addWidget(self.danh_sach)
+        self.chong_danh_sach.addWidget(self.rong_thu_vien)
+
         self.bang_tai = DownloadPanel()
+        self.trang_tim = SearchPage(library)
+        self.trang_tim.da_xep_hang.connect(self.nap_lai_hang_doi)
+
         self.chong = QStackedWidget()
-        self.chong.addWidget(self.danh_sach)
+        self.chong.addWidget(self.chong_danh_sach)
         self.chong.addWidget(self.bang_tai)
+        self.chong.addWidget(self.trang_tim)
 
         giua = QVBoxLayout()
         giua.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], 0)
@@ -157,17 +166,24 @@ class MainWindow(QMainWindow):
         self.thanh_duoi.dat_bai(track)
         self.danh_sach.dat_bai_dang_phat(track.id if track else None)
 
-    def _on_doi_sidebar(self, muc, truoc) -> None:
-        if muc is not None:
-            self.doi_muc(muc.data(Qt.ItemDataRole.UserRole))
-
     def doi_muc(self, ten: str) -> None:
         self.muc_hien_tai = ten
-        self.chong.setCurrentWidget(
-            self.bang_tai if ten == "dang_tai" else self.danh_sach
-        )
-        # O loc chi loc thu vien, khong loc hang doi tai.
-        self.o_tim.setEnabled(ten != "dang_tai")
+        if ten == "dang_tai":
+            self.chong.setCurrentWidget(self.bang_tai)
+        elif ten == "tim":
+            self.chong.setCurrentWidget(self.trang_tim)
+        else:
+            self.chong.setCurrentWidget(self.chong_danh_sach)
+
+        if ten == "tim":
+            self.sidebar.bo_chon_het()
+        else:
+            self.sidebar.chon(ten)
+
+        # O loc chi loc thu vien. Truoc ban nay no van HIEN o trang Dang tai,
+        # noi no khong lam gi ca - chi bi lam mo di.
+        self.o_tim.setVisible(ten in ("tat_ca", "gan_day"))
+        self.nut_them.setVisible(ten != "tim")
         self.nap_lai_danh_sach()
 
     def _on_loc(self, chu: str) -> None:
@@ -184,11 +200,31 @@ class MainWindow(QMainWindow):
         return self.library.search(chu) if chu else self.library.all_tracks()
 
     def nap_lai_danh_sach(self) -> None:
-        if self.muc_hien_tai == "dang_tai":
+        if self.muc_hien_tai in ("dang_tai", "tim"):
             return
-        self.danh_sach.dat_tracks(self._tracks_hien_tai())
+        tracks = self._tracks_hien_tai()
+        self.danh_sach.dat_tracks(tracks)
         dang = self.playback.queue.current
         self.danh_sach.dat_bai_dang_phat(dang.id if dang else None)
+        self._cap_nhat_rong(len(tracks), self.o_tim.text().strip())
+
+    def _cap_nhat_rong(self, so_bai: int, chu_loc: str) -> None:
+        if so_bai:
+            self.chong_danh_sach.setCurrentWidget(self.danh_sach)
+            return
+        if chu_loc:
+            self.rong_thu_vien.dat_chu(
+                f"Không có bài nào khớp “{chu_loc}”", "Thử chữ khác"
+            )
+            # Bam "Them nhac" o day la vo nghia: van de la chu dang loc, khong
+            # phai thu vien trong.
+            self.rong_thu_vien.hien_nut(False)
+        else:
+            self.rong_thu_vien.dat_chu(
+                "Chưa có bài nào", "Thêm bài đầu tiên từ YouTube"
+            )
+            self.rong_thu_vien.hien_nut(True)
+        self.chong_danh_sach.setCurrentWidget(self.rong_thu_vien)
 
     def dat_config(self, config: dict, paths) -> None:
         self._config = config
@@ -244,14 +280,7 @@ class MainWindow(QMainWindow):
         self.bang_tai.dat_muc(manager.queue_store.tat_ca())
 
     def _on_them_nhac(self) -> None:
-        # Nap muon de cua so mo duoc ke ca khi chua co hop thoai tim kiem.
-        from musicplayer.ui.search_dialog import SearchDialog
-
         manager = getattr(self, "download_manager", None)
-        hop = SearchDialog(
-            self.library,
-            self,
-            xep_hang=manager.them if manager is not None else None,
-        )
-        hop.da_xep_hang.connect(self.nap_lai_hang_doi)
-        hop.exec()
+        self.trang_tim.dat_xep_hang(manager.them if manager is not None else None)
+        self.doi_muc("tim")
+        self.trang_tim.o_tim.setFocus()
