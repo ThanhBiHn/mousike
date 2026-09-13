@@ -17,3 +17,11 @@ files.zip
 tests/fixtures/
 giao-dien*.png
 icon-khay.png
+
+# Deno - JS runtime cho yt-dlp, ~100 MB, khong dua vao repo
+deno.exe
+deno.zip
+
+# Ket qua dong goi
+build/
+dist/

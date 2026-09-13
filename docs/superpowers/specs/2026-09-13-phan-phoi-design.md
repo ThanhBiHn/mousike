@@ -41,7 +41,20 @@ Xử lý: **kèm `deno.exe` vào gói**. Deno là một file thực thi duy nh�
 
 Thiết kế tổng ghi 120–160 MB. Thực tế trước khi nén: PySide6 640 MB, thư mục ffmpeg 196 MB, cộng Deno ~100 MB.
 
-**Bỏ `ffprobe.exe`** — 102 MB mà dự án chưa bao giờ gọi tới. Kế hoạch 1 chép nó vào cho đủ bộ, nhưng không code nào dùng.
+~~Bỏ `ffprobe.exe`~~ — **sửa lại sau khi đo**. Bản đầu của thiết kế này định bỏ
+`ffprobe.exe` để tiết kiệm 102 MB, lý do đưa ra là "dự án chưa bao giờ gọi tới".
+Lý do đó đúng về code của mình nhưng **sai về yt-dlp**.
+
+Đo thật: `FFmpegMetadataPP.run()` gọi `_fixup_chapters()` vô điều kiện, và hàm đó
+gọi `_get_real_video_duration(fatal=True)` → `ffprobe` bất cứ khi nào video có
+chương mà chương cuối thiếu `end_time`. Trình trích xuất YouTube dựng chương bằng
+`_extract_chapters_helper`, vốn **chỉ đặt `start_time` và `title`** — không bao giờ
+đặt `end_time`. Nên mọi video có chương (mix, album, live set) sẽ tải hỏng với
+`PostProcessingError: Unable to determine video duration: ffprobe not found`.
+
+Quyết định: **giữ `ffprobe.exe`**. Đường tải nhạc vốn đã là mặt mong manh nhất của
+app — PO token, JS runtime, yt-dlp đổi liên tục. Không chêm thêm rủi ro để bớt 102 MB
+trong một gói vốn đã cỡ 1 GB.
 
 Con số thật sẽ được đo sau khi build và ghi vào ghi chép, không đoán trước.
 
@@ -108,11 +121,11 @@ PyInstaller chế độ **một thư mục**, không phải một file: `data/` 
 | Kèm theo | Vì sao |
 |---|---|
 | `ffmpeg/ffmpeg.exe` | tách audio, bắt buộc |
+| `ffmpeg/ffprobe.exe` | yt-dlp cần khi video có chương, xem mục 3.2 |
 | `deno.exe` | JS runtime cho yt-dlp, xem mục 3.1 |
 | `extension/` | để người dùng nạp vào Chrome |
 | `yt_dlp_plugins/` | PO Token, xem mục 5 |
 
-**Không kèm** `ffprobe.exe`.
 
 ## 5. Hai rủi ro hỏng im lặng
 
