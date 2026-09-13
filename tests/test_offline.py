@@ -52,3 +52,22 @@ def test_find_khong_dau_chay_duoc_khi_mat_mang(library, khong_co_mang, capsys):
 
 def test_find_bao_1_khi_khong_khop(library, khong_co_mang):
     assert command_find(library, "bai khong ton tai") == 1
+
+
+def test_phat_nhac_khong_cham_mang(library, khong_co_mang):
+    """Phat nhac phai chay duoc ke ca khi mat mang hoan toan."""
+    import random
+
+    from musicplayer.playback import Playback
+    from musicplayer.queue import Queue
+    from tests.fakes import PlayerGia
+
+    player = PlayerGia()
+    queue = Queue(library.all_tracks(), rng=random.Random(1))
+    playback = Playback(library, player, queue)
+
+    playback.play_current()
+    assert player.state == "playing"
+    playback.player.gia_lap_het_bai()
+    playback.save_state()
+    assert library.load_state().current_track_id is not None
