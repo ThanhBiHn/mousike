@@ -1,0 +1,130 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+from musicplayer.library import Track  # noqa: E402
+from musicplayer.ui.covers import BoNhoDemAnhBia  # noqa: E402
+from musicplayer.ui.player_bar import PlayerBar  # noqa: E402
+
+
+def make_track(title="Noi nay co anh", artist="Son Tung M-TP"):
+    return Track(
+        id=1,
+        video_id="abc",
+        title=title,
+        artist=artist,
+        duration_sec=278,
+        file_path="a/b.m4a",
+        cover_path=None,
+        source="search",
+        added_at="2026-09-13T00:00:00+00:00",
+    )
+
+
+@pytest.fixture
+def bar(qtbot, tmp_path):
+    b = PlayerBar(BoNhoDemAnhBia(tmp_path))
+    qtbot.addWidget(b)
+    return b
+
+
+def test_dat_bai_thi_hien_ten_va_nghe_si(bar):
+    bar.dat_bai(make_track())
+    assert "Noi nay co anh" in bar.nhan_ten.text()
+    assert "Son Tung M-TP" in bar.nhan_nghe_si.text()
+
+
+def test_khong_co_bai_thi_khong_no(bar):
+    bar.dat_bai(None)
+    assert bar.nhan_ten.text() == ""
+    assert bar.nhan_nghe_si.text() == ""
+
+
+def test_bam_phat_thi_phat_tin_hieu(bar, qtbot):
+    with qtbot.waitSignal(bar.yeu_cau_phat_dung, timeout=1000):
+        bar.nut_phat.click()
+
+
+def test_bam_bai_sau_va_bai_truoc(bar, qtbot):
+    with qtbot.waitSignal(bar.yeu_cau_bai_sau, timeout=1000):
+        bar.nut_sau.click()
+    with qtbot.waitSignal(bar.yeu_cau_bai_truoc, timeout=1000):
+        bar.nut_truoc.click()
+
+
+def test_cap_nhat_vi_tri_khi_khong_keo(bar):
+    bar.dat_thoi_luong(278000)
+    bar.dat_vi_tri(69000)
+    assert bar.thanh_tua.value() == 69000
+    assert "1:09" in bar.nhan_vi_tri.text()
+
+
+def test_dang_keo_thi_khong_bi_giat_ve(bar):
+    """Bay lon nhat cua thanh tua: tin hieu vi tri giat con truot ve cho cu
+    trong luc nguoi dung dang keo.
+
+    Dung tin hieu that sliderPressed chu khong dat co truc tiep, de test kiem
+    ca soi day noi tin hieu do voi co.
+    """
+    bar.dat_thoi_luong(278000)
+    bar.thanh_tua.setValue(100000)
+    bar.thanh_tua.sliderPressed.emit()
+    bar.dat_vi_tri(5000)
+    assert bar.thanh_tua.value() == 100000
+
+
+def test_tha_thanh_tua_thi_yeu_cau_tua(bar, qtbot):
+    bar.dat_thoi_luong(278000)
+    bar.thanh_tua.sliderPressed.emit()
+    bar.thanh_tua.setValue(42000)
+    with qtbot.waitSignal(bar.yeu_cau_tua, timeout=1000) as bat:
+        bar.thanh_tua.sliderReleased.emit()
+    assert bat.args[0] == 42000
+
+
+def test_tha_roi_thi_cap_nhat_lai_binh_thuong(bar):
+    bar.dat_thoi_luong(278000)
+    bar.thanh_tua.sliderPressed.emit()
+    bar.thanh_tua.sliderReleased.emit()
+    bar.dat_vi_tri(7000)
+    assert bar.thanh_tua.value() == 7000
+
+
+def test_doi_am_luong_phat_tin_hieu(bar, qtbot):
+    with qtbot.waitSignal(bar.yeu_cau_am_luong, timeout=1000) as bat:
+        bar.thanh_am_luong.setValue(30)
+    assert bat.args[0] == 30
+
+
+def test_dat_am_luong_khong_vong_lai_tin_hieu(bar):
+    """Khoi phuc am luong luc khoi dong khong duoc phat nguoc tin hieu, neu
+    khong se thanh vong: dat gia tri -> bao doi -> dat lai."""
+    nhan = []
+    bar.yeu_cau_am_luong.connect(lambda v: nhan.append(v))
+    bar.dat_am_luong(25)
+    assert nhan == []
+    assert bar.thanh_am_luong.value() == 25
+
+
+def test_trang_thai_doi_nhan_nut(bar):
+    bar.dat_trang_thai("playing")
+    dang_phat = bar.nut_phat.text()
+    bar.dat_trang_thai("paused")
+    assert bar.nut_phat.text() != dang_phat
+
+
+def test_dat_che_do_cap_nhat_nut(bar):
+    bar.dat_che_do(shuffle=True, repeat="all")
+    assert bar.nut_ngau_nhien.isChecked() is True
+    assert "tat ca" in bar.nut_lap.text()
+    bar.dat_che_do(shuffle=False, repeat="off")
+    assert bar.nut_ngau_nhien.isChecked() is False
+
+
+def test_dat_che_do_khong_vong_lai_tin_hieu(bar):
+    nhan = []
+    bar.yeu_cau_ngau_nhien.connect(lambda v: nhan.append(v))
+    bar.dat_che_do(shuffle=True, repeat="off")
+    assert nhan == []
