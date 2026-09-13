@@ -199,12 +199,18 @@ def command_gui(library: Library, config: dict) -> int:
 
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
+    from musicplayer.downloader import DownloadManager
+    from musicplayer.logging_setup import cai_dat_log
     from musicplayer.playback import Playback
     from musicplayer.player import Player
     from musicplayer.queue import Queue
+    from musicplayer.queue_store import QueueStore
     from musicplayer.ui.hotkeys import MediaHotkeys
     from musicplayer.ui.main_window import MainWindow
+    from musicplayer.ui.search_dialog import _tao_source_that
     from musicplayer.ui.tray import TrayIcon
+
+    cai_dat_log(library.paths)
 
     app = QApplication.instance() or QApplication([])
     # Bat buoc: thieu dong nay thi app chet ngay khi bam X va toan bo phan
@@ -219,6 +225,13 @@ def command_gui(library: Library, config: dict) -> int:
     cua_so = MainWindow(library, playback)
     cua_so.dat_config(config, library.paths)
     cua_so.khoi_phuc_hinh_hoc_da_luu()
+
+    kho_hang_doi = QueueStore(library.paths)
+    tai_ve = DownloadManager(
+        library, kho_hang_doi, lambda: _tao_source_that(library)
+    )
+    cua_so.dat_download_manager(tai_ve)
+    tai_ve.bat_dau()
 
     khay = TrayIcon()
     khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
@@ -253,6 +266,8 @@ def command_gui(library: Library, config: dict) -> int:
 
     def thoat():
         playback.save_state()
+        tai_ve.dung()
+        kho_hang_doi.dong()
         if phim is not None:
             phim.dung()
         khay.hide()
@@ -263,6 +278,8 @@ def command_gui(library: Library, config: dict) -> int:
     cua_so.show()
     ma = app.exec()
     playback.save_state()
+    tai_ve.dung()
+    kho_hang_doi.dong()
     if phim is not None:
         phim.dung()
     return ma

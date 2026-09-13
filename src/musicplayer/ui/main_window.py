@@ -221,10 +221,30 @@ class MainWindow(QMainWindow):
         self.hide()
         event.ignore()
 
+    def dat_download_manager(self, manager) -> None:
+        self.download_manager = manager
+        manager.hang_doi_doi.connect(self.nap_lai_hang_doi)
+        manager.tien_trinh.connect(self.bang_tai.dat_tien_trinh)
+        self.bang_tai.yeu_cau_thu_lai.connect(manager.thu_lai)
+        self.bang_tai.yeu_cau_xoa.connect(manager.xoa)
+        manager.tai_xong.connect(lambda _: self.nap_lai_danh_sach())
+        self.nap_lai_hang_doi()
+
+    def nap_lai_hang_doi(self) -> None:
+        manager = getattr(self, "download_manager", None)
+        if manager is None:
+            return
+        self.bang_tai.dat_muc(manager.queue_store.tat_ca())
+
     def _on_them_nhac(self) -> None:
         # Nap muon de cua so mo duoc ke ca khi chua co hop thoai tim kiem.
         from musicplayer.ui.search_dialog import SearchDialog
 
-        hop = SearchDialog(self.library, self)
-        hop.da_them.connect(self.nap_lai_danh_sach)
+        manager = getattr(self, "download_manager", None)
+        hop = SearchDialog(
+            self.library,
+            self,
+            xep_hang=manager.them if manager is not None else None,
+        )
+        hop.da_xep_hang.connect(self.nap_lai_hang_doi)
         hop.exec()
