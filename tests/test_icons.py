@@ -56,3 +56,38 @@ def test_ten_la_thi_khong_nem(qapp):
 def test_font_icon_dat_dung_co(qapp):
     f = icons.font_icon(18)
     assert f.pointSize() == 18
+
+
+def test_qss_dat_ho_font_cho_widget_bieu_tuong(qapp):
+    """QSS DE LEN setFont. Day la loi that da xay ra.
+
+    Chu dat vao nut van dung la glyph MDL2, nhung luat
+    QWidget { font-family: "Segoe UI" } trong QSS de len font dat bang
+    setFont, nen glyph vung dung rieng ve ra o vuong rong. Chi nhin anh chup
+    moi thay - khong test nao khac bat duoc.
+    """
+    from musicplayer.ui.style import sinh_qss
+
+    qss = sinh_qss()
+    assert "QPushButton#nut_phang, QPushButton#nut_phat, QLabel#nhan_icon" in qss
+    assert icons.ho_font_qss() in qss
+
+
+def test_ho_font_lui_ve_duoc_moi_chu_lui(qapp):
+    """Font du phong phai ve duoc moi ky tu trong CHU_LUI.
+
+    Segoe UI khong co U+23EE hay U+23ED. Chon nham font du phong thi duong lui
+    doi o vuong nay lay o vuong khac.
+    """
+    from PySide6.QtGui import QRawFont
+
+    tep = Path(r"C:\Windows\Fonts\seguisym.ttf")
+    if not tep.exists():
+        pytest.skip(f"May nay khong co {tep}")
+    rf = QRawFont(str(tep), 16.0)
+    thieu = [
+        ten
+        for ten, ky_tu in icons.CHU_LUI.items()
+        if not rf.supportsCharacter(ord(ky_tu[0]))
+    ]
+    assert thieu == [], f"Segoe UI Symbol thieu chu lui cho: {thieu}"

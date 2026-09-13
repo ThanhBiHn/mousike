@@ -85,7 +85,7 @@ class PlayerBar(QWidget):
         # thanh truot ben canh la am luong chu khong phai thanh tua thu hai.
         self.nhan_loa = QLabel(nhan_icon("loa"))
         self.nhan_loa.setFont(font_icon(12))
-        self.nhan_loa.setObjectName("chu_vua")
+        self.nhan_loa.setObjectName("nhan_icon")
 
         self.nhan_vi_tri = QLabel("0:00")
         self.nhan_vi_tri.setObjectName("chu_mo")

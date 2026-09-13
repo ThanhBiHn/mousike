@@ -1,3 +1,4 @@
+from musicplayer.ui.icons import ho_font_qss
 from musicplayer.ui.theme import CO_CHU, MAU, SO_DO
 
 _MAU_QSS = """
@@ -97,10 +98,18 @@ QPushButton#nut_chinh:pressed {{
     background-color: {nhan_toi};
 }}
 
+QPushButton#nut_phang, QPushButton#nut_phat, QLabel#nhan_icon {{
+    font-family: {ho_icon};
+}}
+
 QPushButton#nut_phang {{
     background-color: transparent;
     color: {chu_vua};
     padding: 6px;
+}}
+
+QLabel#nhan_icon {{
+    color: {chu_vua};
 }}
 
 QPushButton#nut_phang:hover {{
@@ -196,4 +205,4 @@ def sinh_qss() -> str:
     Moi ma mau trong QSS deu den tu MAU, nen doi mau o theme.py la doi ca
     widget lan delegate.
     """
-    return _MAU_QSS.format(**MAU, **SO_DO, **CO_CHU)
+    return _MAU_QSS.format(**MAU, **SO_DO, **CO_CHU, ho_icon=ho_font_qss())

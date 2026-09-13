@@ -73,3 +73,18 @@ def font_icon(co: int) -> QFont:
     f = QFont(FONT_ICON)
     f.setPointSize(co)
     return f
+
+
+# Font du phong phai ve duoc cac ky tu trong CHU_LUI. Segoe UI khong co
+# U+23EE hay U+23ED, Segoe UI Symbol thi co.
+HO_FONT_LUI = '"Segoe UI Symbol", "Segoe UI"'
+
+
+def ho_font_qss() -> str:
+    """Ho font cho QSS dat len cac widget bieu tuong.
+
+    Phai di qua QSS chu khong phai setFont: luat QWidget { font-family } trong
+    QSS DE LEN font dat bang setFont. Da do that - chu van dung la glyph MDL2
+    nhung duoc ve bang Segoe UI, ra o vuong rong.
+    """
+    return f'"{FONT_ICON}"' if co_font_icon() else HO_FONT_LUI
