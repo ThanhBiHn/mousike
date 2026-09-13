@@ -118,6 +118,11 @@ class SettingsPage(QWidget):
             trong.addWidget(n)
         return o
 
+    def _bao(self, chu: str) -> None:
+        """Dat chu cho dong ket qua, an di khi rong."""
+        self.nhan_ket_qua_don.setText(chu)
+        self.nhan_ket_qua_don.setVisible(bool(chu))
+
     def _ghi(self, khoa: str, gia_tri) -> None:
         if self._dang_nap:
             return
@@ -152,6 +157,8 @@ class SettingsPage(QWidget):
         self.nhan_ket_qua_don = QLabel("")
         self.nhan_ket_qua_don.setObjectName("chu_mo")
         self.nhan_ket_qua_don.setWordWrap(True)
+        # Nhan rong van chiem chieu cao, de the hut ra mot khoang trong.
+        self.nhan_ket_qua_don.setVisible(False)
 
         hang_don = QHBoxLayout()
         hang_don.setContentsMargins(0, 0, 0, 0)
@@ -202,6 +209,7 @@ class SettingsPage(QWidget):
         self.nhan_token = QLabel("")
         self.nhan_token.setObjectName("chu_mo")
         self.nhan_token.setWordWrap(True)
+        self.nhan_token.setVisible(False)
 
         hang = QHBoxLayout()
         hang.setContentsMargins(0, 0, 0, 0)
@@ -247,6 +255,7 @@ class SettingsPage(QWidget):
         if app is not None:
             app.clipboard().setText(token)
         self.nhan_token.setText("Đã sao chép. Dán vào trang tuỳ chọn của tiện ích.")
+        self.nhan_token.setVisible(True)
 
     def _on_don(self) -> None:
         ket_qua = self.library.cleanup_orphans()
@@ -256,9 +265,7 @@ class SettingsPage(QWidget):
         if ket_qua.file_mo_coi:
             so = self.library.nhap_lai_file_mo_coi(ket_qua.file_mo_coi)
             phan.append(f"nhập lại {so} file lạ")
-        self.nhan_ket_qua_don.setText(
-            ("Đã " + ", ".join(phan) + ".") if phan else "Không có gì để dọn."
-        )
+        self._bao(("Đã " + ", ".join(phan) + ".") if phan else "Không có gì để dọn.")
         self.nap_lai_dung_luong()
 
     def nap_lai_dung_luong(self) -> None:
@@ -292,28 +299,26 @@ class SettingsPage(QWidget):
 
         ly_do = self.ly_do_khong_doi_duoc()
         if ly_do:
-            self.nhan_ket_qua_don.setText(ly_do)
+            self._bao(ly_do)
             return ly_do
 
         cu = self.library.paths.music_dir
         ket_qua = chuyen(cu, Path(duong), bao_tien_trinh=self._bao_tien_trinh)
         if not ket_qua.ok:
-            self.nhan_ket_qua_don.setText(ket_qua.ly_do)
+            self._bao(ket_qua.ly_do)
             return ket_qua.ly_do
 
         self.library.paths = ap_dung_music_dir(self.library.paths, duong)
         self._ghi("music_dir", duong)
         self.nap_lai_dung_luong()
-        self.nhan_ket_qua_don.setText(
-            f"Đã chuyển {ket_qua.so_file} file sang thư mục mới."
-        )
+        self._bao(f"Đã chuyển {ket_qua.so_file} file sang thư mục mới.")
         self.da_doi_thu_muc.emit()
         return ""
 
     def _bao_tien_trinh(self, da: int, tong: int) -> None:
         from PySide6.QtWidgets import QApplication
 
-        self.nhan_ket_qua_don.setText(f"Đang chuyển {da}/{tong} file...")
+        self._bao(f"Đang chuyển {da}/{tong} file...")
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
@@ -323,7 +328,7 @@ class SettingsPage(QWidget):
 
         ly_do = self.ly_do_khong_doi_duoc()
         if ly_do:
-            self.nhan_ket_qua_don.setText(ly_do)
+            self._bao(ly_do)
             return
         duong = QFileDialog.getExistingDirectory(
             self, "Chọn thư mục nhạc mới", str(self.library.paths.music_dir)

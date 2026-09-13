@@ -219,3 +219,22 @@ def test_dang_phat_thi_doi_thu_muc_tra_ly_do_chu_khong_chuyen(
     assert ly_do != ""
     assert library.paths.music_dir == cu
     assert not (tmp_path / "nhac moi").exists()
+
+
+def test_nhan_ket_qua_an_khi_chua_lam_gi(trang):
+    """Nhan rong van chiem chieu cao, de the hut ra mot khoang trong."""
+    trang.show()
+    assert not trang.nhan_ket_qua_don.isVisible()
+    assert not trang.nhan_token.isVisible()
+
+
+def test_nhan_ket_qua_hien_sau_khi_don(trang):
+    trang.show()
+    trang.nut_don.click()
+    assert trang.nhan_ket_qua_don.isVisible()
+
+
+def test_nhan_token_hien_sau_khi_sao(trang, qapp):
+    trang.show()
+    trang.nut_sao_token.click()
+    assert trang.nhan_token.isVisible()
