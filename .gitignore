@@ -25,3 +25,6 @@ deno.zip
 # Ket qua dong goi
 build/
 dist/
+
+# Mockup dung mot lan khi thiet ke
+mockup-*.png
