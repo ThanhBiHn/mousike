@@ -1,11 +1,27 @@
 import re
 
+import pytest
+
 from musicplayer.ui.style import sinh_qss
-from musicplayer.ui.theme import MAU, SO_DO
+from musicplayer.ui.theme import CO_CHU, MAU, SO_DO
 
 
 def test_co_du_cac_mau_can_thiet():
-    can = {"nen", "nen_phu", "nen_chon", "chu", "chu_mo", "nhan", "vien"}
+    can = {
+        "nen",
+        "nen_phu",
+        "nen_noi",
+        "nen_chon",
+        "vien",
+        "chu",
+        "chu_vua",
+        "chu_mo",
+        "nhan",
+        "nhan_sang",
+        "nhan_toi",
+        "tren_nhan",
+        "loi",
+    }
     assert can <= set(MAU)
 
 
@@ -19,11 +35,12 @@ def test_co_du_cac_so_do():
     assert can <= set(SO_DO)
 
 
-def test_so_do_khop_thiet_ke_tong():
-    assert SO_DO["sidebar_rong"] == 170
-    assert SO_DO["dong_cao"] == 44
-    assert SO_DO["bia_nho"] == 34
-    assert SO_DO["bia_lon"] == 44
+def test_so_do_khop_spec_4a():
+    assert SO_DO["sidebar_rong"] == 200
+    assert SO_DO["dong_cao"] == 58
+    assert SO_DO["bia_nho"] == 44
+    assert SO_DO["bia_lon"] == 56
+    assert SO_DO["thanh_duoi_cao"] == 84
 
 
 def test_qss_chua_dung_ma_mau_cua_theme():
@@ -48,3 +65,52 @@ def test_qss_khong_hardcode_mau_la():
     hop_le = {v.lower() for v in MAU.values()}
     trong_qss = {m.lower() for m in re.findall(r"#[0-9a-fA-F]{6}", sinh_qss())}
     assert trong_qss <= hop_le, f"mau la trong QSS: {trong_qss - hop_le}"
+
+
+def _kenh(v):
+    v = v / 255.0
+    return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def _do_sang(hx):
+    hx = hx.lstrip("#")
+    r, g, b = (int(hx[i : i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * _kenh(r) + 0.7152 * _kenh(g) + 0.0722 * _kenh(b)
+
+
+def ti_so_tuong_phan(a: str, b: str) -> float:
+    la, lb = _do_sang(a), _do_sang(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+CAP_TUONG_PHAN = [
+    ("chu", "nen", 4.5),
+    ("chu", "nen_chon", 4.5),
+    ("chu_vua", "nen", 4.5),
+    ("chu_vua", "nen_chon", 4.5),
+    ("chu_mo", "nen", 3.0),
+    ("chu_mo", "nen_phu", 3.0),
+    ("nhan", "nen", 4.5),
+    ("nhan", "nen_chon", 4.5),
+    ("tren_nhan", "nhan", 4.5),
+    ("loi", "nen", 4.5),
+]
+
+
+@pytest.mark.parametrize("truoc,sau,can", CAP_TUONG_PHAN)
+def test_tuong_phan_dat_chuan(truoc, sau, can):
+    """Bang mau trong spec la mot phep do, khong phai mot loi hua.
+
+    Doi mau ma tut chuan thi test nay do - do la ca diem cua no.
+    """
+    thuc = ti_so_tuong_phan(MAU[truoc], MAU[sau])
+    assert thuc >= can, f"{truoc} tren {sau}: {thuc:.2f}:1, can {can}:1"
+
+
+def test_co_du_thang_chu():
+    assert set(CO_CHU) == {"lon", "vua", "thuong", "nho", "rat_nho"}
+    # Thang phai giam dan, khong duoc co hai muc bang nhau - hai muc bang nhau
+    # la khong co phan cap, dung thu dang muon sua.
+    gia_tri = [CO_CHU[k] for k in ("lon", "vua", "thuong", "nho", "rat_nho")]
+    assert gia_tri == sorted(gia_tri, reverse=True)
+    assert len(set(gia_tri)) == len(gia_tri)

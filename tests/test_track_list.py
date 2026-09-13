@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QStyleOptionViewItem  # noqa: E402
 
 from musicplayer.library import Track  # noqa: E402
 from musicplayer.ui.covers import BoNhoDemAnhBia  # noqa: E402
+from musicplayer.ui.theme import SO_DO
 from musicplayer.ui.track_list import (  # noqa: E402
     TrackDelegate,
     TrackListModel,
@@ -84,11 +85,11 @@ def test_delegate_ve_duoc_khi_thieu_anh_bia(qtbot, cache):
     ho.end()
 
 
-def test_delegate_cao_dung_44px(qtbot, cache):
+def test_delegate_cao_dung_theo_so_do(qtbot, cache):
     m = TrackListModel(make_tracks(1))
     d = TrackDelegate(cache)
     opt = QStyleOptionViewItem()
-    assert d.sizeHint(opt, m.index(0, 0)).height() == 44
+    assert d.sizeHint(opt, m.index(0, 0)).height() == SO_DO["dong_cao"]
 
 
 def test_bam_dup_phat_tin_hieu_dung_chi_so(qtbot, cache):

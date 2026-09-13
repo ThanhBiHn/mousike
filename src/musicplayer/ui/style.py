@@ -1,43 +1,60 @@
-from musicplayer.ui.theme import MAU, SO_DO
+from musicplayer.ui.theme import CO_CHU, MAU, SO_DO
 
 _MAU_QSS = """
 QWidget {{
     background-color: {nen};
     color: {chu};
     font-family: "Segoe UI", sans-serif;
-    font-size: 13px;
+    font-size: {thuong}px;
 }}
 
-QListWidget#sidebar {{
+QWidget#sidebar {{
     background-color: {nen_phu};
     border: none;
     border-right: 1px solid {vien};
-    outline: none;
 }}
 
-QListWidget#sidebar::item {{
-    padding: 8px {le}px;
+QLabel#ten_app {{
+    font-size: {lon}px;
+    font-weight: 600;
+    color: {chu};
+}}
+
+QPushButton#muc_sidebar {{
+    background-color: transparent;
+    border: none;
+    color: {chu_vua};
+    text-align: left;
+    padding: 9px {le}px;
     border-radius: {bo_goc}px;
 }}
 
-QListWidget#sidebar::item:selected {{
+QPushButton#muc_sidebar:hover {{
+    background-color: {nen_noi};
+    color: {chu};
+}}
+
+QPushButton#muc_sidebar:checked {{
     background-color: {nen_chon};
     color: {nhan};
+    font-weight: 600;
 }}
 
 QLineEdit {{
-    background-color: {nen_phu};
-    border: 1px solid {vien};
+    background-color: {nen_noi};
+    border: 1px solid {nen_noi};
     border-radius: {bo_goc}px;
-    padding: 6px {le}px;
+    padding: 8px {le}px;
     color: {chu};
+    selection-background-color: {nhan};
+    selection-color: {tren_nhan};
 }}
 
 QLineEdit:focus {{
     border: 1px solid {nhan};
 }}
 
-QListView#danh_sach_bai {{
+QListView {{
     background-color: {nen};
     border: none;
     outline: none;
@@ -49,10 +66,10 @@ QWidget#thanh_duoi {{
 }}
 
 QPushButton {{
-    background-color: transparent;
+    background-color: {nen_noi};
     border: none;
     color: {chu};
-    padding: 6px;
+    padding: 7px {le}px;
     border-radius: {bo_goc}px;
 }}
 
@@ -60,17 +77,53 @@ QPushButton:hover {{
     background-color: {nen_chon};
 }}
 
-QPushButton#nut_phat {{
-    background-color: {nhan};
-    color: {nen};
-    font-weight: bold;
-    border-radius: 16px;
-    min-width: 32px;
-    min-height: 32px;
+QPushButton:disabled {{
+    color: {chu_mo};
 }}
 
-QPushButton:checked {{
+QPushButton#nut_chinh {{
+    background-color: {nhan};
+    color: {tren_nhan};
+    font-weight: 600;
+    border-radius: {bo_goc_nut}px;
+    padding: 8px {le_lon}px;
+}}
+
+QPushButton#nut_chinh:hover {{
+    background-color: {nhan_sang};
+}}
+
+QPushButton#nut_chinh:pressed {{
+    background-color: {nhan_toi};
+}}
+
+QPushButton#nut_phang {{
+    background-color: transparent;
+    color: {chu_vua};
+    padding: 6px;
+}}
+
+QPushButton#nut_phang:hover {{
+    background-color: {nen_noi};
+    color: {chu};
+}}
+
+QPushButton#nut_phang:checked {{
     color: {nhan};
+}}
+
+QPushButton#nut_phat {{
+    background-color: {nhan};
+    color: {tren_nhan};
+    border-radius: 19px;
+    min-width: 38px;
+    max-width: 38px;
+    min-height: 38px;
+    max-height: 38px;
+}}
+
+QPushButton#nut_phat:hover {{
+    background-color: {nhan_sang};
 }}
 
 QSlider::groove:horizontal {{
@@ -93,23 +146,46 @@ QSlider::handle:horizontal {{
 
 QLabel#chu_mo {{
     color: {chu_mo};
+    font-size: {nho}px;
 }}
 
-QDialog {{
-    background-color: {nen};
+QLabel#chu_vua {{
+    color: {chu_vua};
+    font-size: {nho}px;
 }}
 
-QProgressBar {{
-    background-color: {nen_chon};
-    border: none;
-    border-radius: 2px;
-    height: 4px;
-    text-align: center;
+QLabel#chu_loi {{
+    color: {loi};
 }}
 
-QProgressBar::chunk {{
-    background-color: {nhan};
-    border-radius: 2px;
+QLabel#rong_tieu_de {{
+    color: {chu};
+    font-size: {vua}px;
+    font-weight: 600;
+}}
+
+QScrollBar:vertical {{
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}}
+
+QScrollBar::handle:vertical {{
+    background: {nen_chon};
+    border-radius: 5px;
+    min-height: 30px;
+}}
+
+QScrollBar::handle:vertical:hover {{
+    background: {vien};
+}}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+    height: 0;
+}}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    background: transparent;
 }}
 """
 
@@ -120,4 +196,4 @@ def sinh_qss() -> str:
     Moi ma mau trong QSS deu den tu MAU, nen doi mau o theme.py la doi ca
     widget lan delegate.
     """
-    return _MAU_QSS.format(**MAU, **SO_DO)
+    return _MAU_QSS.format(**MAU, **SO_DO, **CO_CHU)

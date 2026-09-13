@@ -65,14 +65,21 @@ def test_bam_X_thi_luu_hinh_hoc(cua_so, library):
 
 
 def test_hien_lai_thi_dung_kich_thuoc_cu(qtbot, library):
+    """Kiem hinh hoc duoc luu va khoi phuc, KHONG kiem cua so thu duoc bao nho.
+
+    Doi so 640 cung vao day la troi test vao be rong toi thieu cua bo cuc: doi
+    thanh ben rong them 30px la test do, ma chang lien quan gi toi viec luu
+    hinh hoc. Be rong toi thieu co test rieng - test_cua_so_thu_hep_duoc.
+    """
     w1 = tao_cua_so(qtbot, library)
     w1.show()
-    w1.resize(640, 480)
+    rong = w1.minimumWidth() + 60
+    w1.resize(rong, 480)
     w1.closeEvent(QCloseEvent())
 
     w2 = tao_cua_so(qtbot, library)
     w2.khoi_phuc_hinh_hoc_da_luu()
-    assert w2.size().width() == 640
+    assert w2.size().width() == rong
     assert w2.size().height() == 480
 
 
