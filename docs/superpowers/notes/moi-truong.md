@@ -183,3 +183,38 @@ Viec WM_HOTKEY co that su toi noi khi BAM PHIM THAT tren ban phim. Da chung
 minh duoc RegisterHotKey dang ky thanh cong, Qt bom su kien native vao bo
 loc, va kich_hoat() phat dung tin hieu - nhung mat xich cuoi can mot ngon tay
 that. Khong co cach nao gia lap trung thuc chuyen do.
+
+---
+
+## Ke hoach 3a chay thu dau cuoi
+
+Ngay: 2026-09-13. Chay that tren mang that:
+
+| Viec | Ket qua |
+|---|---|
+| Xep hang mot video | duoc |
+| DownloadManager tu tai | xong, trang thai done |
+| Bai vao thu vien | co |
+| File log sinh ra | co, 3 dong doc duoc |
+| **Khoa API trong log** | **KHONG co chuoi AIza** |
+
+Bo loc log chay dung tren duong that, khong chi trong test.
+
+### Hai cai bay gap khi lam 3a
+
+**1. Signal(int, int) chu khong phai qlonglong.** Ke hoach khai bao
+DownloadManager.tien_trinh la Signal("qlonglong","qlonglong") do ap may moc
+rang buoc "tin hieu mili giay", nhung hai gia tri do la ma muc va phan tram.
+Lech kieu voi TaiWorker.tien_trinh nen Qt tu choi noi tin hieu sang tin hieu.
+
+**2. QThread bi thu gom khi van dang chay.** Test sinh QThread roi ket thuc
+ngay lam Qt sap cung, khong nem ngoai le nao de doc - giong het cai bay
+QPixmap khong co QApplication o 2b-2. Fixture phai dung() moi manager VA rut
+het hang doi su kien truoc khi dong database, neu khong tin hieu xong se no
+ra sau do va cham vao ket noi da dong.
+
+### Mot nguong sai tim ra nho test
+
+Regex doc video_id tu ten file ban dau dat nguong 5 ky tu. Nhu vay se nhan
+nham "[remix]" hay "[live2024]" la video ID. Video ID cua YouTube luon dai
+dung 11 nen da siet lai.

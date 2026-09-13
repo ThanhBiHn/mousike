@@ -106,3 +106,22 @@ def test_bat_khay_he_thong_khong_cham_mang(library, khong_co_mang, qtbot):
     khay.cap_nhat_bai(library.all_tracks()[0])
     assert "Nơi này có anh" in khay.toolTip()
     khay.hide()
+
+
+def test_mo_muc_dang_tai_khong_cham_mang(library, khong_co_mang, qtbot):
+    """Mo muc Dang tai phai chay duoc ke ca khi mat mang hoan toan."""
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+    from musicplayer.queue_store import QueueStore
+    from musicplayer.ui.download_panel import DownloadPanel
+
+    kho = QueueStore(library.paths)
+    kho.them("FN7ALfpGxiI", "Bai mot")
+    bang = DownloadPanel()
+    qtbot.addWidget(bang)
+    bang.dat_muc(kho.tat_ca())
+    assert bang.danh_sach.count() == 1
+    assert "Bai mot" in bang.danh_sach.item(0).text()
+    kho.dong()
