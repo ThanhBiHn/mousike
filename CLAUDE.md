@@ -21,6 +21,7 @@ những gì cần sống sót qua máy mới thì viết vào đây hoặc vào 
 .venv\Scripts\python.exe -m pytest tests/ -q          # ~640 test, phải xanh hết
 .venv\Scripts\python.exe scripts/build.py             # ra dist/Mousike
 .venv\Scripts\python.exe scripts/check_build.py       # phải in "DU MANH"
+.venv\Scripts\python.exe scripts/dong_goi_installer.py   # ra dist/MousikeSetup.exe
 $env:PYTHONPATH = "src"; .venv\Scripts\python.exe -m musicplayer gui
 ```
 

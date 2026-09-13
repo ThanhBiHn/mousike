@@ -43,8 +43,9 @@ tạo project, bật *YouTube Data API v3*, tạo API key. Dán vào **Cài đ�
 
 ### Mang sang máy khác
 
-Xem [`CAI-DAT-MAY-MOI.md`](CAI-DAT-MAY-MOI.md): chép thư mục `dist\Mousike` sang là
-xong, hoặc dựng lại từ mã nguồn nếu định sửa code trên máy đó.
+Xem [`CAI-DAT-MAY-MOI.md`](CAI-DAT-MAY-MOI.md): dựng `MousikeSetup.exe` rồi cài như
+app bình thường, chép thẳng thư mục này sang để chạy portable, hoặc dựng lại từ mã
+nguồn nếu định sửa code trên máy đó.
 
 ---
 
@@ -153,8 +154,18 @@ Không đưa lệnh nào thì mở giao diện.
 .venv\Scripts\python.exe scripts/check_build.py
 ```
 
-Ra `dist/Mousike`, khoảng 553 MB (199 MB sau khi nén zip). `check_build.py` phải in
-`DU MANH` — nó kiểm cả những mảnh hỏng im lặng như plugin PO Token và bản vá nodriver.
+Ra `dist/Mousike`, khoảng 569 MB. `check_build.py` phải in `DU MANH` — nó kiểm cả
+những mảnh hỏng im lặng như plugin PO Token và bản vá nodriver.
+
+Muốn một file cài đặt để mang sang máy khác (cần [Inno Setup](https://jrsoftware.org/isdl.php)):
+
+```bash
+.venv\Scripts\python.exe scripts/dong_goi_installer.py
+```
+
+Ra `dist/MousikeSetup.exe`, khoảng 140 MB. Nó **không chứa `data/` và `music/`** —
+app cài vào máy mới sẽ chạy ở chế độ cài đặt và ghi vào `%APPDATA%\Mousike`. Bước
+loại bỏ đó là chỗ dễ làm rò khoá API nhất nên có test riêng.
 
 ---
 
