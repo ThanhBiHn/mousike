@@ -1,5 +1,6 @@
 from PySide6.QtCore import (
     QAbstractListModel,
+    QItemSelectionModel,
     QModelIndex,
     QObject,
     QSize,
@@ -27,9 +28,11 @@ from musicplayer.paths import duong_deno, duong_ffmpeg
 from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
-from musicplayer.youtube_source import YouTubeSource, filter_results
+from musicplayer.url_parse import url_danh_sach_tu_text
+from musicplayer.youtube_source import MAX_DANH_SACH, YouTubeSource, filter_results
 
 VAI_TRO_KET_QUA = Qt.ItemDataRole.UserRole + 1
+VAI_TRO_DA_CO = Qt.ItemDataRole.UserRole + 2
 
 
 def _tao_source_that(library: Library) -> YouTubeSource:
@@ -81,11 +84,21 @@ class YouTubeWorker(QObject):
         except Exception as exc:
             self.that_bai.emit("tim_that_bai", str(exc))
 
+    @Slot(str, bool)
+    def playlist(self, url: str, cookies: bool) -> None:
+        # Khong loc spam o day: nguoi dung da chu dong chon danh sach nay, loc se
+        # am tham bo mat bai ho khong mong muon.
+        try:
+            self.ket_qua_tim.emit(self._lay_source().list_playlist(url, cookies))
+        except Exception as exc:
+            self.that_bai.emit("playlist_that_bai", str(exc))
+
 
 class _ModelKetQua(QAbstractListModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ket_qua: list = []
+        self._da_co: list[bool] = []
 
     def rowCount(self, parent=QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._ket_qua)
@@ -96,14 +109,35 @@ class _ModelKetQua(QAbstractListModel):
         r = self._ket_qua[index.row()]
         if role == VAI_TRO_KET_QUA:
             return r
+        if role == VAI_TRO_DA_CO:
+            return self._da_co[index.row()]
         if role == Qt.ItemDataRole.DisplayRole:
             return f"{r.title} - {r.channel}"
         return None
 
-    def dat_ket_qua(self, ket_qua: list) -> None:
+    def flags(self, index):
+        base = super().flags(index)
+        # Bai da co trong thu vien khong cho chon: chon thi no se vao loat tai
+        # va bi bo qua, de lam nguoi dung tuong nham la da xep.
+        if index.isValid() and self._da_co[index.row()]:
+            return base & ~Qt.ItemFlag.ItemIsSelectable
+        return base
+
+    def dat_ket_qua(self, ket_qua: list, da_co: list[bool]) -> None:
         self.beginResetModel()
         self._ket_qua = list(ket_qua)
+        self._da_co = list(da_co)
         self.endResetModel()
+
+    def dat_da_co(self, da_co: list[bool]) -> None:
+        self._da_co = list(da_co)
+        if self._ket_qua:
+            self.dataChanged.emit(
+                self.index(0, 0), self.index(len(self._ket_qua) - 1, 0)
+            )
+
+    def da_co_tai(self, hang: int) -> bool:
+        return 0 <= hang < len(self._da_co) and self._da_co[hang]
 
     def ket_qua_tai(self, hang: int):
         if not 0 <= hang < len(self._ket_qua):
@@ -120,14 +154,18 @@ class _DelegateKetQua(QStyledItemDelegate):
         if r is None:
             return
         phut, giay = divmod(r.duration_sec, 60)
+        da_co = bool(index.data(VAI_TRO_DA_CO))
         ve_dong(
             painter,
             option.rect,
             DuLieuDong(
                 ten=r.title,
                 phu=f"{r.channel} · {r.view_count:,} lượt xem",
-                chu_phai=f"{phut}:{giay:02d}",
+                # Bai da co hien nhan thay cho thoi luong, de biet ngay ma khong
+                # phai doan tu viec nut tai khong sang.
+                chu_phai="Đã có" if da_co else f"{phut}:{giay:02d}",
                 chu_dau=(r.title or "?")[:1].upper(),
+                mau_chu_phai="nhan" if da_co else "chu_mo",
             ),
             di_qua=bool(option.state & QStyle.StateFlag.State_MouseOver),
             dang_chon=bool(option.state & QStyle.StateFlag.State_Selected),
@@ -152,14 +190,18 @@ class SearchPage(QWidget):
     # worker da moveToThread - luc do QThread chi la trang tri va cua so van
     # do y nhu cu. Noi qua tin hieu thi Qt tu dung ket noi kieu hang doi.
     yeu_cau_tim = Signal(str)
+    # Playlist di qua tin hieu rieng de worker khong doc config (no doc tu luong
+    # giao dien). Co bool la lua chon dung cookie Chrome, chot o luong chinh.
+    yeu_cau_playlist = Signal(str, bool)
 
-    def __init__(self, library: Library, parent=None, tao_source=None, xep_hang=None):
+    def __init__(self, library: Library, parent=None, tao_source=None, xep_hang=None, xep_hang_nhieu=None):
         super().__init__(parent)
         self.library = library
         self._xep_hang = xep_hang
+        self._xep_hang_nhieu = xep_hang_nhieu
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Tên bài hát...")
+        self.o_tim.setPlaceholderText("Tên bài hát hoặc link playlist...")
         self.o_tim.returnPressed.connect(self._on_tim)
         self.nut_tim = QPushButton("Tìm")
         self.nut_tim.setObjectName("nut_chinh")
@@ -177,9 +219,13 @@ class SearchPage(QWidget):
         self.danh_sach.setModel(self._model)
         self.danh_sach.setItemDelegate(_DelegateKetQua(self))
         self.danh_sach.setMouseTracking(True)
-        self.danh_sach.setSelectionMode(QListView.SelectionMode.SingleSelection)
+        self.danh_sach.setSelectionMode(QListView.SelectionMode.ExtendedSelection)
         self.danh_sach.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
-        self.danh_sach.doubleClicked.connect(lambda _i: self._on_tai())
+        self.danh_sach.doubleClicked.connect(lambda _i: self._on_tai_mot())
+        self._model.dataChanged.connect(lambda *_: self._cap_nhat_nut_tai())
+        self.danh_sach.selectionModel().selectionChanged.connect(
+            lambda *_: self._cap_nhat_nut_tai()
+        )
 
         self.rong = TrangThaiRong(
             "Gõ tên bài hát rồi Enter", "Kết quả sẽ hiện ở đây"
@@ -189,17 +235,26 @@ class SearchPage(QWidget):
         self.chong.addWidget(self.rong)
         self.chong.setCurrentWidget(self.rong)
 
-        self.nut_tai = QPushButton("Xếp vào hàng đợi tải")
+        self.nut_tai = QPushButton("Xếp vào hàng đợi")
         self.nut_tai.setObjectName("nut_chinh")
         self.nut_tai.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_tai.setEnabled(False)
         self.nut_tai.clicked.connect(self._on_tai)
+
+        self.nut_chon_chua_co = QPushButton("Chọn mới")
+        self.nut_chon_chua_co.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_chon_chua_co.clicked.connect(self._chon_tat_ca_chua_co)
 
         self.nhan_trang_thai = QLabel("")
         self.nhan_trang_thai.setObjectName("chu_mo")
+        # Khong xuong dong thi chu dai (vd "Da xep 37 bai, bo qua 13...") day
+        # be rong toi thieu cua ca cua so len, lam hong kha nang snap man 1366.
+        self.nhan_trang_thai.setWordWrap(True)
 
         hang_duoi = QHBoxLayout()
         hang_duoi.setContentsMargins(0, 0, 0, 0)
         hang_duoi.addWidget(self.nhan_trang_thai, 1)
+        hang_duoi.addWidget(self.nut_chon_chua_co)
         hang_duoi.addWidget(self.nut_tai)
 
         goc = QVBoxLayout(self)
@@ -234,6 +289,7 @@ class SearchPage(QWidget):
         self.worker.that_bai.connect(self._on_that_bai)
         # Noi qua tin hieu de ham chay o luong worker, khong phai luong giao dien.
         self.yeu_cau_tim.connect(self.worker.tim)
+        self.yeu_cau_playlist.connect(self.worker.playlist)
         self.luong.start()
 
     @property
@@ -255,26 +311,94 @@ class SearchPage(QWidget):
         if not chu:
             return
         self._dam_bao_luong()
-        self._model.dat_ket_qua([])
-        self.rong.dat_chu("Đang tìm...", chu)
+        self._model.dat_ket_qua([], [])
         self.chong.setCurrentWidget(self.rong)
+        url_danh_sach = url_danh_sach_tu_text(chu)
+        if url_danh_sach is not None:
+            self.rong.dat_chu("Đang đọc danh sách...", chu)
+            self.nhan_trang_thai.setText("Đang đọc danh sách...")
+            self.yeu_cau_playlist.emit(url_danh_sach, self._dung_cookie_chrome())
+            return
+        self.rong.dat_chu("Đang tìm...", chu)
         self.nhan_trang_thai.setText("Đang tìm...")
         self.yeu_cau_tim.emit(chu)
 
+    def lam_moi_da_co(self) -> None:
+        """Doc lai thu vien va cap nhat nhan "Đã có". Goi khi tai xong hoac mo lai trang."""
+        if not self._ket_qua:
+            return
+        self._model.dat_da_co([self.library.exists(r.video_id) for r in self._ket_qua])
+        self._cap_nhat_nut_tai()
+
+    def showEvent(self, event) -> None:
+        # Nguoi dung co the tai bai o cua so khac roi quay lai: nhan phai doi theo.
+        self.lam_moi_da_co()
+        super().showEvent(event)
+
+    def _dung_cookie_chrome(self) -> bool:
+        return bool(load_config(self.library.paths).get("playlist_dung_chrome_cookie", False))
+
     def _on_co_ket_qua(self, ket_qua: list) -> None:
-        self._model.dat_ket_qua(ket_qua)
-        self.nhan_trang_thai.setText(f"{len(ket_qua)} kết quả")
+        da_co = [self.library.exists(r.video_id) for r in ket_qua]
+        self._model.dat_ket_qua(ket_qua, da_co)
+        ghi_chu = f" (chỉ lấy {MAX_DANH_SACH} bài đầu)" if len(ket_qua) >= MAX_DANH_SACH else ""
+        self.nhan_trang_thai.setText(f"{len(ket_qua)} kết quả{ghi_chu}")
         self._cap_nhat_rong(da_tim=True)
+        self._cap_nhat_nut_tai()
+
+    def _hang_duoc_chon(self) -> list[int]:
+        return sorted(i.row() for i in self.danh_sach.selectionModel().selectedRows())
+
+    def _cap_nhat_nut_tai(self) -> None:
+        so_bai = sum(1 for h in self._hang_duoc_chon() if not self._model.da_co_tai(h))
+        self.nut_tai.setEnabled(so_bai > 0)
+        self.nut_tai.setText(
+            f"Xếp {so_bai} bài" if so_bai else "Xếp vào hàng đợi"
+        )
+
+    def _chon_tat_ca_chua_co(self) -> None:
+        # Khong dung selectAll(): no chon ca dong da co. Chon tung dong chua co.
+        model = self.danh_sach.model()
+        chon = self.danh_sach.selectionModel()
+        chon.clearSelection()
+        for hang in range(model.rowCount()):
+            if not self._model.da_co_tai(hang):
+                chon.select(model.index(hang, 0), QItemSelectionModel.SelectionFlag.Select)
+
+    def _on_tai_mot(self) -> None:
+        # Double-click chi xep mot bai, dung duong cu.
+        hang = self.danh_sach.currentIndex().row()
+        if self._model.da_co_tai(hang):
+            return
+        self._xep_cac_hang([hang])
 
     def _on_tai(self) -> None:
-        hang = self.danh_sach.currentIndex().row()
-        chon = self._model.ket_qua_tai(hang)
-        if chon is None:
+        self._xep_cac_hang(self._hang_duoc_chon())
+
+    def _xep_cac_hang(self, hang_can_xep: list[int]) -> None:
+        muc = []
+        for hang in hang_can_xep:
+            chon = self._model.ket_qua_tai(hang)
+            if chon is not None and not self._model.da_co_tai(hang):
+                muc.append((chon.video_id, chon.title))
+        if not muc:
             return
-        if self._xep_hang is None or not self._xep_hang(chon.video_id, chon.title):
-            self.nhan_trang_thai.setText("Bài này đã có trong thư viện hoặc hàng đợi.")
+
+        if len(muc) == 1 and self._xep_hang is not None:
+            video_id, tieu_de = muc[0]
+            if not self._xep_hang(video_id, tieu_de):
+                self.nhan_trang_thai.setText("Bài này đã có trong thư viện hoặc hàng đợi.")
+                return
+            self.nhan_trang_thai.setText(f"Đã xếp hàng: {tieu_de}")
+        elif self._xep_hang_nhieu is not None:
+            da_xep, bo_qua = self._xep_hang_nhieu(muc)
+            self.nhan_trang_thai.setText(
+                f"Đã xếp {da_xep} bài, bỏ qua {bo_qua} bài đã có hoặc đang chờ"
+            )
+        else:
             return
-        self.nhan_trang_thai.setText(f"Đã xếp hàng: {chon.title}")
+        self.lam_moi_da_co()
+        self.danh_sach.clearSelection()
         self.da_xep_hang.emit()
 
     def _on_that_bai(self, ma_loi: str, thong_bao: str) -> None:
@@ -282,8 +406,9 @@ class SearchPage(QWidget):
         self.rong.dat_chu("Tìm thất bại", thong_bao[:120])
         self.chong.setCurrentWidget(self.rong)
 
-    def dat_xep_hang(self, xep_hang) -> None:
+    def dat_xep_hang(self, xep_hang, xep_hang_nhieu=None) -> None:
         self._xep_hang = xep_hang
+        self._xep_hang_nhieu = xep_hang_nhieu
 
     def dung(self) -> None:
         """Dung luong worker. Goi tu MainWindow luc dong app.

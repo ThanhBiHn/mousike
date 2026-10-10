@@ -217,3 +217,28 @@ def test_worker_khong_cham_database_hay_widget():
     ten |= {n.attr for n in ast.walk(cay) if isinstance(n, ast.Attribute)}
     for cam in ("Library", "library", "QueueStore", "queue_store", "NewTrack"):
         assert cam not in ten, f"TaiWorker dang cham {cam}"
+
+
+def test_them_nhieu_bo_qua_bai_da_co_va_bai_trung(bo):
+    bo.library.add(
+        NewTrack("da_co", "Bai cu", "Ca si", 200, "Ca si/a.m4a", None, "search")
+    )
+    m = tao_manager(bo, SourceGia())
+    da_xep, bo_qua = m.them_nhieu(
+        [("moi1", "Bai 1"), ("da_co", "Bai cu"), ("moi1", "Bai 1 lap"), ("moi2", "Bai 2")]
+    )
+    assert (da_xep, bo_qua) == (2, 2)
+    assert sorted(muc.video_id for muc in bo.kho.tat_ca()) == ["moi1", "moi2"]
+
+
+def test_them_nhieu_phat_tin_hieu_mot_lan(bo):
+    m = tao_manager(bo, SourceGia())
+    so_lan = []
+    m.hang_doi_doi.connect(lambda: so_lan.append(1))
+    m.them_nhieu([("a1", "A"), ("a2", "B"), ("a3", "C")])
+    assert len(so_lan) == 1
+
+
+def test_them_nhieu_danh_sach_rong(bo):
+    m = tao_manager(bo, SourceGia())
+    assert m.them_nhieu([]) == (0, 0)

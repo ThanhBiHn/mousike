@@ -11,6 +11,8 @@ from musicplayer.metadata import normalize_title, safe_filename
 _DURATION = re.compile(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
 _SPAM = re.compile(r"(?i)\b(1 ?hour|loop|nightcore|sped ?up|slowed|mix)\b")
 MAX_DURATION_SEC = 900
+# So bai toi da lay tu mot danh sach phat/mix. Yeu cau cua nguoi dung.
+MAX_DANH_SACH = 200
 
 _ERROR_PATTERNS = [
     ("rate_limited", re.compile(r"(?i)429|too many requests")),
@@ -112,6 +114,27 @@ def build_ydl_opts(
     }
 
 
+def build_flat_opts(cookies_from_browser: bool = False) -> dict:
+    """Opts de liet ke playlist ma khong tai noi dung nao.
+
+    extract_flat lay danh sach video (id, tieu de, kenh) ma khong mo tung
+    video, nen nhanh va khong ton bang thong. Cookie chi bat khi nguoi dung
+    chu dong bat trong Cai dat, de doc playlist rieng tu.
+    """
+    opts = {
+        "extract_flat": "in_playlist",
+        "skip_download": True,
+        "quiet": True,
+        "no_warnings": True,
+        # Chan tren de mot playlist hang nghin bai khong lam app cham hoac nang
+        # hang doi. yt-dlp dung som sau khi du so nay, khong tai them trang.
+        "playlistend": MAX_DANH_SACH,
+    }
+    if cookies_from_browser:
+        opts["cookiesfrombrowser"] = ("chrome",)
+    return opts
+
+
 class YouTubeSource:
     def __init__(
         self,
@@ -151,6 +174,35 @@ class YouTubeSource:
             )
             for item in details.get("items", [])
         ]
+        return results
+
+    def list_playlist(
+        self, url: str, cookies_from_browser: bool = False
+    ) -> list[SearchResult]:
+        # Nhan URL da dung dang (xem url_parse.url_danh_sach_tu_text), khong tu
+        # ghep: mix RD... chi mo duoc qua link watch.
+        with yt_dlp.YoutubeDL(build_flat_opts(cookies_from_browser)) as ydl:
+            info = ydl.extract_info(url, download=False)
+        results = []
+        da_thay = set()
+        for entry in info.get("entries") or []:
+            # Video da bi xoa hoac an thi yt-dlp tra None hoac thieu id.
+            if not entry or not entry.get("id"):
+                continue
+            # Mix cua YouTube hay tra lap lai cung mot video o cac trang khi dat
+            # playlistend (da gap 77 video trung trong 200 dau). Chi giu lan dau.
+            if entry["id"] in da_thay:
+                continue
+            da_thay.add(entry["id"])
+            results.append(
+                SearchResult(
+                    video_id=entry["id"],
+                    title=entry.get("title") or "",
+                    channel=entry.get("channel") or entry.get("uploader") or "",
+                    duration_sec=int(entry.get("duration") or 0),
+                    view_count=int(entry.get("view_count") or 0),
+                )
+            )
         return results
 
     def _try_download(

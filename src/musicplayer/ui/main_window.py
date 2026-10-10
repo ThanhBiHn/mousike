@@ -381,6 +381,8 @@ class MainWindow(QMainWindow):
         self.bang_tai.yeu_cau_thu_lai.connect(manager.thu_lai)
         self.bang_tai.yeu_cau_xoa.connect(manager.xoa)
         manager.tai_xong.connect(lambda _: self.nap_lai_danh_sach())
+        # Bai vua tai xong phai chuyen nhan "Da co" ngay tren trang tim kiem.
+        manager.tai_xong.connect(lambda _: self.trang_tim.lam_moi_da_co())
         self.nap_lai_hang_doi()
 
     def nap_lai_hang_doi(self) -> None:
@@ -391,6 +393,9 @@ class MainWindow(QMainWindow):
 
     def _on_them_nhac(self) -> None:
         manager = getattr(self, "download_manager", None)
-        self.trang_tim.dat_xep_hang(manager.them if manager is not None else None)
+        self.trang_tim.dat_xep_hang(
+            manager.them if manager is not None else None,
+            manager.them_nhieu if manager is not None else None,
+        )
         self.doi_muc("tim")
         self.trang_tim.o_tim.setFocus()

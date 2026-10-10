@@ -122,6 +122,25 @@ class DownloadManager(QObject):
     def them(self, video_id: str, title_hint: str) -> bool:
         return self.them_tra_id(video_id, title_hint) is not None
 
+    def them_nhieu(self, muc: list[tuple[str, str]]) -> tuple[int, int]:
+        """Xep ca loat. Tra ve (so da xep, so bo qua).
+
+        Bo qua bai da co trong thu vien va bai dang cho hoac dang tai. Lo trung
+        nhau trong cung danh sach cung duoc xu ly: bai thu hai bi QueueStore
+        tu choi vi bai thu nhat da vao hang. Phat tin hieu mot lan thay vi
+        moi bai, de giao dien khong nhay lien tuc khi xep 100 bai.
+        """
+        da_xep = 0
+        for video_id, title_hint in muc:
+            if self.library.exists(video_id):
+                continue
+            if self.queue_store.them(video_id, title_hint) is not None:
+                da_xep += 1
+        if da_xep:
+            log.info("Xep hang loat %d bai", da_xep)
+            self.hang_doi_doi.emit()
+        return da_xep, len(muc) - da_xep
+
     def thu_lai(self, muc_id: int) -> None:
         self.queue_store.thu_lai(muc_id)
         self.hang_doi_doi.emit()

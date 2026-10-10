@@ -112,6 +112,11 @@ class Library:
         ).fetchone()
         return row is not None
 
+    def tat_ca_video_id(self) -> frozenset[str]:
+        # Dung cho TapVideoDaCo: luong server khong duoc goi exists() truc tiep.
+        rows = self._conn.execute("SELECT video_id FROM tracks").fetchall()
+        return frozenset(row[0] for row in rows)
+
     def add(self, track: NewTrack) -> int:
         if self.exists(track.video_id):
             raise ValueError(f"Bai hat {track.video_id} da co trong thu vien")

@@ -202,6 +202,15 @@ class SettingsPage(QWidget):
         ghi_chu.setWordWrap(True)
         trong.addWidget(ghi_chu)
 
+        self.cong_tac_cookie = self._cong_tac(
+            trong,
+            "Đọc playlist riêng tư bằng đăng nhập Chrome",
+            "playlist_dung_chrome_cookie",
+            config.get("playlist_dung_chrome_cookie", False),
+            "Chỉ bật nếu cần playlist riêng tư. Đóng Chrome trước khi tải, nếu không "
+            "Chrome đang khoá file cookie và việc đọc sẽ thất bại.",
+        )
+
     def _nhom_tich_hop(self, config: dict) -> None:
         trong = self._the("TÍCH HỢP")
 

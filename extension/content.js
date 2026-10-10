@@ -5,6 +5,7 @@
 // khong con logic nao dang test.
 
 const ID_NUT = "musicplayer-them-nut";
+const NHAN_DA_CO = "Đã có trong thư viện";
 
 const NHAN_LOI = {
   chua_co_token: "Chưa dán token",
@@ -38,9 +39,34 @@ function timNeo() {
   return null;
 }
 
+function apDungDaCo(nut) {
+  // Nut van nam nguyen de nguoi dung thay trang thai, nhung khong bam duoc nua.
+  nut.textContent = NHAN_DA_CO;
+  nut.style.background = "#535353";
+  nut.style.color = "#ffffff";
+  nut.style.cursor = "default";
+  nut.disabled = true;
+}
+
+async function kiemTrangThai(nut) {
+  let tra;
+  try {
+    tra = await chrome.runtime.sendMessage({
+      viec: "trang_thai",
+      url: nut.dataset.href
+    });
+  } catch (e) {
+    return;
+  }
+  // Tra loi den muon, sau khi nguoi dung da chuyen sang video khac: bo qua.
+  if (!nut.isConnected || nut.dataset.href !== location.href) return;
+  if (tra && tra.ok && tra.da_co) apDungDaCo(nut);
+}
+
 function taoNut() {
   const nut = document.createElement("button");
   nut.id = ID_NUT;
+  nut.dataset.href = location.href;
   nut.textContent = "Thêm vào thư viện";
   nut.style.cssText =
     "margin-left:8px;padding:8px 14px;border:none;border-radius:18px;" +
@@ -58,24 +84,36 @@ function taoNut() {
     } catch (e) {
       tra = { ok: false, ly_do: "khong_ket_noi_duoc" };
     }
+    if (tra && tra.ok && tra.da_co) {
+      apDungDaCo(nut);
+      return;
+    }
     nut.textContent = tra && tra.ok
       ? "Đã thêm"
       : NHAN_LOI[tra && tra.ly_do] || "Lỗi";
     setTimeout(() => {
-      nut.textContent = cu;
+      // Sau 3 giay, nut quay ve nhan cu tru khi bai da co trong thu vien.
+      if (nut.textContent !== NHAN_DA_CO) nut.textContent = cu;
     }, 3000);
   });
 
+  kiemTrangThai(nut);
   return nut;
 }
 
 function chen() {
   const cu = document.getElementById(ID_NUT);
-  // Neu nut cu con do nhung da bi YouTube go khoi bo cuc thi bo di, chen lai.
   if (cu) {
-    const r = cu.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return;
-    cu.remove();
+    // YouTube chuyen video khong tai lai trang: nut cu van nam nhung la cua
+    // video truoc. Bo di de tao lai, de trang thai duoc kiem cho dung video.
+    if (cu.dataset.href !== location.href) {
+      cu.remove();
+    } else {
+      const r = cu.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return;
+      // Nut cu con do nhung da bi YouTube go khoi bo cuc thi bo di, chen lai.
+      cu.remove();
+    }
   }
   // YouTube doi bo cuc thuong xuyen. Khong tim thay thi thoi, khong nem loi ra
   // console - day la loai hong phai chap nhan, cung loai voi viec yt-dlp hong

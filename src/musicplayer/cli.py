@@ -234,7 +234,7 @@ def command_gui(library: Library, config: dict) -> int:
 
     from musicplayer.config import lay_token
     from musicplayer.downloader import DownloadManager
-    from musicplayer.local_server import CauNoi, LocalServer
+    from musicplayer.local_server import CauNoi, LocalServer, TapVideoDaCo
     from musicplayer.logging_setup import cai_dat_log
     from musicplayer.playback import Playback
     from musicplayer.player import Player
@@ -322,7 +322,11 @@ def command_gui(library: Library, config: dict) -> int:
     if config.get("local_server_enabled", True):
         cau_noi = CauNoi()
         cau_noi.yeu_cau_them.connect(xep_tu_url)
-        may_chu = LocalServer(token, cau_noi)
+        # Server khong duoc cham database: no chi doc ban chup nay, con ban chup
+        # duoc cap nhat tu luong chinh moi khi thu vien doi.
+        da_co = TapVideoDaCo(library.tat_ca_video_id())
+        tai_ve.tai_xong.connect(lambda _: da_co.cap_nhat(library.tat_ca_video_id()))
+        may_chu = LocalServer(token, cau_noi, da_co=da_co)
         if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
             khay.showMessage(
                 "Mousike",
