@@ -116,6 +116,9 @@ class TrackListView(QListView):
     yeu_cau_doi_yeu_thich = Signal(list, bool)
     yeu_cau_sua = Signal(int)
     yeu_cau_mo_thu_muc = Signal(int)
+    yeu_cau_them_playlist = Signal(int, list)
+    yeu_cau_tao_playlist_voi_bai = Signal(list)
+    yeu_cau_go_playlist = Signal(list)
 
     def __init__(self, cache: BoNhoDemAnhBia, parent=None):
         super().__init__(parent)
@@ -131,10 +134,17 @@ class TrackListView(QListView):
         self.doubleClicked.connect(self._on_double_click)
         self.customContextMenuRequested.connect(self._on_chuot_phai)
 
+        self._nguon_playlist = lambda: []
+        self._dang_xem_playlist = False
+
         self._dang_chay = False
         self._nhip_song = QTimer(self)
         self._nhip_song.setInterval(160)
         self._nhip_song.timeout.connect(self._on_nhip_song)
+
+    def dat_nguon_playlist(self, ham_lay, dang_xem_playlist: bool = False) -> None:
+        self._nguon_playlist = ham_lay
+        self._dang_xem_playlist = dang_xem_playlist
 
     def _on_nhip_song(self) -> None:
         if not self.isVisible():
@@ -202,6 +212,22 @@ class TrackListView(QListView):
         muc_yt.triggered.connect(
             lambda: self.yeu_cau_doi_yeu_thich.emit(ids, not tat_ca_yeu_thich)
         )
+
+        menu_pl = menu.addMenu("Thêm vào playlist")
+        cac_pl = self._nguon_playlist()
+        for pl in cac_pl:
+            muc = menu_pl.addAction(f"{pl.name} ({pl.so_bai})")
+            muc.triggered.connect(
+                lambda _=False, pid=pl.id: self.yeu_cau_them_playlist.emit(pid, ids)
+            )
+        if cac_pl:
+            menu_pl.addSeparator()
+        tao_moi = menu_pl.addAction("＋ Tạo playlist mới...")
+        tao_moi.triggered.connect(lambda: self.yeu_cau_tao_playlist_voi_bai.emit(ids))
+
+        if self._dang_xem_playlist:
+            go_pl = menu.addAction("Gỡ khỏi playlist này")
+            go_pl.triggered.connect(lambda: self.yeu_cau_go_playlist.emit(ids))
 
         if len(tracks) == 1:
             sua = menu.addAction("Sửa thông tin...")

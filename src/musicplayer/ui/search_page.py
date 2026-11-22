@@ -28,7 +28,7 @@ from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
-from musicplayer.url_parse import url_danh_sach_tu_text
+from musicplayer.url_parse import url_danh_sach_tu_text, video_id_tu_url
 from musicplayer.youtube_source import MAX_DANH_SACH, YouTubeSource, filter_results
 
 VAI_TRO_KET_QUA = Qt.ItemDataRole.UserRole + 1
@@ -201,7 +201,7 @@ class SearchPage(QWidget):
         self._xep_hang_nhieu = xep_hang_nhieu
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Tên bài hát hoặc link playlist...")
+        self.o_tim.setPlaceholderText("Tên bài hát, link video hoặc link playlist...")
         self.o_tim.setClearButtonEnabled(True)
         self.o_tim.returnPressed.connect(self._on_tim)
         self.nut_tim = NutCoPhanHoi("Tìm")
@@ -311,15 +311,34 @@ class SearchPage(QWidget):
         chu = self.o_tim.text().strip()
         if not chu:
             return
-        self._dam_bao_luong()
-        self._model.dat_ket_qua([], [])
-        self.chong.setCurrentWidget(self.rong)
         url_danh_sach = url_danh_sach_tu_text(chu)
         if url_danh_sach is not None:
+            self._dam_bao_luong()
+            self._model.dat_ket_qua([], [])
+            self.chong.setCurrentWidget(self.rong)
             self.rong.dat_chu("Đang đọc danh sách...", chu)
             self.nhan_trang_thai.setText("Đang đọc danh sách...")
             self.yeu_cau_playlist.emit(url_danh_sach, self._dung_cookie_chrome())
             return
+
+        # Link video le: xep thang vao hang doi tai, khong ton quota YouTube API.
+        video_id = video_id_tu_url(chu)
+        if video_id is not None and self._xep_hang is not None:
+            if self._xep_hang(video_id, video_id):
+                self.nhan_trang_thai.setText(
+                    f"Đã xếp link YouTube vào hàng đợi ({video_id})"
+                )
+                self.o_tim.clear()
+                self.da_xep_hang.emit()
+            else:
+                self.nhan_trang_thai.setText(
+                    "Bài này đã có trong thư viện hoặc hàng đợi."
+                )
+            return
+
+        self._dam_bao_luong()
+        self._model.dat_ket_qua([], [])
+        self.chong.setCurrentWidget(self.rong)
         self.rong.dat_chu("Đang tìm...", chu)
         self.nhan_trang_thai.setText("Đang tìm...")
         self.yeu_cau_tim.emit(chu)

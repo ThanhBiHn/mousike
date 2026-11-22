@@ -46,6 +46,19 @@ CREATE TABLE IF NOT EXISTS app_state (
     shuffle INTEGER NOT NULL DEFAULT 0,
     window_geometry TEXT
 );
+
+CREATE TABLE IF NOT EXISTS playlists (
+    id INTEGER PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS playlist_tracks (
+    playlist_id INTEGER NOT NULL,
+    track_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, track_id)
+);
 """
 
 
@@ -66,6 +79,14 @@ class Track(NewTrack):
     added_at: str
     last_played_at: str | None = None
     is_favorite: bool = False
+
+
+@dataclass
+class Playlist:
+    id: int
+    name: str
+    created_at: str
+    so_bai: int = 0
 
 
 @dataclass
@@ -201,6 +222,7 @@ class Library:
                 tep.parent.rmdir()
             except OSError:
                 pass
+        self._conn.execute("DELETE FROM playlist_tracks WHERE track_id = ?", (track_id,))
         self._conn.execute("DELETE FROM tracks WHERE id = ?", (track_id,))
         self._conn.commit()
         if delete_file and row["cover_path"]:
@@ -277,6 +299,105 @@ class Library:
             return None
         return self.track_by_id(track_id)
 
+    # --- Danh sach phat tuy chinh (Playlist) -------------------------------
+
+    def tao_playlist(self, name: str) -> Playlist:
+        ten = name.strip()
+        if not ten:
+            raise ValueError("Ten playlist khong duoc de trong")
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            cursor = self._conn.execute(
+                "INSERT INTO playlists (name, created_at) VALUES (?, ?)",
+                (ten, now),
+            )
+            self._conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"Playlist '{ten}' da ton tai") from exc
+        return Playlist(id=cursor.lastrowid, name=ten, created_at=now, so_bai=0)
+
+    def danh_sach_playlist(self) -> list[Playlist]:
+        rows = self._conn.execute(
+            """SELECT p.id, p.name, p.created_at, COUNT(pt.track_id) AS so_bai
+               FROM playlists p
+               LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+               GROUP BY p.id
+               ORDER BY p.created_at ASC, p.id ASC"""
+        ).fetchall()
+        return [
+            Playlist(
+                id=r["id"],
+                name=r["name"],
+                created_at=r["created_at"],
+                so_bai=r["so_bai"],
+            )
+            for r in rows
+        ]
+
+    def doi_ten_playlist(self, playlist_id: int, ten_moi: str) -> None:
+        ten = ten_moi.strip()
+        if not ten:
+            raise ValueError("Ten playlist khong duoc de trong")
+        try:
+            self._conn.execute(
+                "UPDATE playlists SET name = ? WHERE id = ?", (ten, playlist_id)
+            )
+            self._conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"Playlist '{ten}' da ton tai") from exc
+
+    def xoa_playlist(self, playlist_id: int) -> None:
+        self._conn.execute(
+            "DELETE FROM playlist_tracks WHERE playlist_id = ?", (playlist_id,)
+        )
+        self._conn.execute("DELETE FROM playlists WHERE id = ?", (playlist_id,))
+        self._conn.commit()
+
+    def them_vao_playlist(self, playlist_id: int, track_ids: list[int]) -> int:
+        if not track_ids:
+            return 0
+        row = self._conn.execute(
+            "SELECT COALESCE(MAX(position), -1) AS max_pos FROM playlist_tracks WHERE playlist_id = ?",
+            (playlist_id,),
+        ).fetchone()
+        pos = int(row["max_pos"]) + 1
+        so = 0
+        for tid in track_ids:
+            cur = self._conn.execute(
+                """INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position)
+                   VALUES (?, ?, ?)""",
+                (playlist_id, tid, pos),
+            )
+            if cur.rowcount:
+                pos += 1
+                so += 1
+        self._conn.commit()
+        return so
+
+    def xoa_khoi_playlist(self, playlist_id: int, track_ids: list[int]) -> int:
+        if not track_ids:
+            return 0
+        so = 0
+        for tid in track_ids:
+            cur = self._conn.execute(
+                "DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?",
+                (playlist_id, tid),
+            )
+            so += cur.rowcount
+        self._conn.commit()
+        return so
+
+    def bai_trong_playlist(self, playlist_id: int) -> list[Track]:
+        rows = self._conn.execute(
+            """SELECT t.*
+               FROM tracks t
+               JOIN playlist_tracks pt ON pt.track_id = t.id
+               WHERE pt.playlist_id = ?
+               ORDER BY pt.position ASC""",
+            (playlist_id,),
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
+
     def cleanup_orphans(self) -> KetQuaDon:
         """Don hai chieu, nhung KHONG BAO GIO xoa file nhac.
 
@@ -292,6 +413,9 @@ class Library:
             if tep.exists():
                 duong_dan_da_biet.add(tep.resolve())
             else:
+                self._conn.execute(
+                    "DELETE FROM playlist_tracks WHERE track_id = ?", (track.id,)
+                )
                 self._conn.execute("DELETE FROM tracks WHERE id = ?", (track.id,))
                 da_xoa.append(track.id)
         if da_xoa:

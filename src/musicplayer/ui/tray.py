@@ -3,6 +3,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from musicplayer.ui.logo import icon_app
+from musicplayer.ui.style import sinh_qss
 
 # Ten san pham la Mousike. Package Python van la musicplayer - ten san pham
 # khac ten goi la chuyen binh thuong, va doi package se churn moi import.
@@ -31,6 +32,7 @@ class TrayIcon(QSystemTrayIcon):
         self.setToolTip(TOOLTIP_MAC_DINH)
 
         menu = QMenu()
+        menu.setStyleSheet(sinh_qss())
         self.hanh_dong_phat = QAction("Phát", menu)
         self.hanh_dong_truoc = QAction("Bài trước", menu)
         self.hanh_dong_sau = QAction("Bài sau", menu)

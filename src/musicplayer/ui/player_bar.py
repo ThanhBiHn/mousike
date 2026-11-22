@@ -197,6 +197,7 @@ class PlayerBar(QWidget):
     yeu_cau_am_luong = Signal(int)
     yeu_cau_ngau_nhien = Signal(bool)
     yeu_cau_lap = Signal()
+    yeu_cau_hen_gio = Signal()
 
     def __init__(self, cache: BoNhoDemAnhBia, parent=None):
         super().__init__(parent)
@@ -259,6 +260,15 @@ class PlayerBar(QWidget):
         self.nut_lap.setFixedSize(30, 30)
         self.nut_lap.setToolTip("Lặp: tắt")
 
+        self.nut_hen_gio = _NutIconVector(
+            "hen_gio", co_icon=13.5, co_cham_bat=True
+        )
+        self.nut_hen_gio.setObjectName("nut_phang")
+        self.nut_hen_gio.setCheckable(True)
+        self.nut_hen_gio.setFixedSize(28, 28)
+        self.nut_hen_gio.setToolTip("Hẹn giờ tắt (Ctrl+T)")
+        self.nut_hen_gio.clicked.connect(self._on_bam_hen_gio)
+
         # Giu ten thuoc tinh nhan_loa de tuong thich test, bam de tat/mo tieng nhanh.
         self.nhan_loa = _NutIconVector("loa", co_icon=15.0)
         self.nhan_loa.setObjectName("nut_phang")
@@ -292,7 +302,7 @@ class PlayerBar(QWidget):
         self.thanh_am_luong = ThanhTruotMuot(Qt.Orientation.Horizontal)
         self.thanh_am_luong.setRange(0, 100)
         self.thanh_am_luong.setValue(70)
-        self.thanh_am_luong.setFixedWidth(92)
+        self.thanh_am_luong.setFixedWidth(82)
         self.thanh_am_luong.setCursor(Qt.CursorShape.PointingHandCursor)
         self.thanh_am_luong.valueChanged.connect(self._on_doi_am_luong)
 
@@ -330,8 +340,9 @@ class PlayerBar(QWidget):
 
         cum_phai = QHBoxLayout()
         cum_phai.setContentsMargins(0, 0, 0, 0)
-        cum_phai.setSpacing(6)
+        cum_phai.setSpacing(4)
         cum_phai.addStretch(1)
+        cum_phai.addWidget(self.nut_hen_gio)
         cum_phai.addWidget(self.nhan_loa)
         cum_phai.addWidget(self.thanh_am_luong)
 
@@ -339,12 +350,28 @@ class PlayerBar(QWidget):
         hang.setContentsMargins(
             SO_DO["le_lon"], SO_DO["le_nho"], SO_DO["le_lon"], SO_DO["le_nho"]
         )
-        hang.setSpacing(SO_DO["le_lon"])
+        hang.setSpacing(SO_DO["le"])
         hang.addWidget(self.anh_bia)
         hang.addLayout(cot_ten, 0)
         hang.addLayout(cot_giua, 4)
         hang.addLayout(cum_phai, 0)
         self.setFixedHeight(SO_DO["thanh_duoi_cao"])
+
+    def _on_bam_hen_gio(self) -> None:
+        # Khong de nut tu doi checked khi bam: trang thai that do HenGioTat quyet dinh.
+        self.nut_hen_gio.setChecked(not self.nut_hen_gio.isChecked())
+        self.yeu_cau_hen_gio.emit()
+
+    def dat_hen_gio(self, dang_bat: bool, nhan_con_lai: str = "") -> None:
+        self.nut_hen_gio.blockSignals(True)
+        self.nut_hen_gio.setChecked(bool(dang_bat))
+        self.nut_hen_gio.blockSignals(False)
+        self.nut_hen_gio.setToolTip(
+            f"Hẹn giờ tắt: còn {nhan_con_lai}"
+            if dang_bat and nhan_con_lai
+            else "Hẹn giờ tắt (Ctrl+T)"
+        )
+        self.nut_hen_gio.update()
 
     def _cap_nhat_icon_loa(self, muc: int) -> None:
         if muc <= 0:

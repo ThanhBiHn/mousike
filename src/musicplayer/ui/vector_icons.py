@@ -221,4 +221,15 @@ def ve_icon_vector(
                 cung_lon = QRectF(cx - 2.2 * s, cy - 5.4 * s, 8.8 * s, 10.8 * s)
                 painter.drawArc(cung_lon, -50 * 16, 100 * 16)
 
+    elif ten == "hen_gio":
+        # Vanh trang khuyet toi gian (sleep timer)
+        ngoai = QPainterPath()
+        ngoai.addEllipse(QRectF(cx - 5.6 * s, cy - 5.6 * s, 11.2 * s, 11.2 * s))
+        cat = QPainterPath()
+        cat.addEllipse(QRectF(cx - 2.2 * s, cy - 6.8 * s, 9.6 * s, 9.6 * s))
+        trang = ngoai.subtracted(cat)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawPath(trang)
+
     painter.restore()

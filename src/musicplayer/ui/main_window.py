@@ -10,9 +10,11 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
@@ -36,6 +38,7 @@ from musicplayer.ui.player_bar import PlayerBar
 from musicplayer.ui.search_page import SearchPage
 from musicplayer.ui.settings_page import SettingsPage
 from musicplayer.ui.sidebar import Sidebar
+from musicplayer.ui.sleep_timer import HenGioTat
 from musicplayer.ui.style import sinh_qss
 from musicplayer.ui.theme import MAU, SO_DO
 from musicplayer.ui.track_list import TrackListView
@@ -99,6 +102,7 @@ class MainWindow(QMainWindow):
         self.library = library
         self.playback = playback
         self.muc_hien_tai = "tat_ca"
+        self.playlist_hien_tai_id: int | None = None
         self.cache = BoNhoDemAnhBia(library.paths.covers_dir)
         self._da_ap_chrome_toi = False
 
@@ -117,6 +121,19 @@ class MainWindow(QMainWindow):
         self.nhan_thong_ke_trang.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom
         )
+        self.nhan_thong_ke_trang.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
+
+        self.nut_playlist = NutCoPhanHoi("Playlist ▾")
+        self.nut_playlist.setObjectName("nut_loc_nho")
+        self.nut_playlist.setCheckable(True)
+        self.nut_playlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_playlist.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.nut_playlist.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.nut_playlist.clicked.connect(self._mo_menu_playlist)
 
         self.nut_loc_yeu_thich = NutCoPhanHoi("★ Yêu thích")
         self.nut_loc_yeu_thich.setObjectName("nut_loc_nho")
@@ -143,6 +160,7 @@ class MainWindow(QMainWindow):
         hang_tieu_de.setSpacing(SO_DO["le_nho"])
         hang_tieu_de.addWidget(self.nhan_tieu_de_trang)
         hang_tieu_de.addWidget(self.nhan_thong_ke_trang, 1)
+        hang_tieu_de.addWidget(self.nut_playlist)
         hang_tieu_de.addWidget(self.nut_loc_yeu_thich)
         hang_tieu_de.addWidget(self.hop_sap_xep)
 
@@ -180,6 +198,12 @@ class MainWindow(QMainWindow):
         self.danh_sach.yeu_cau_doi_yeu_thich.connect(self._on_doi_yeu_thich)
         self.danh_sach.yeu_cau_sua.connect(self._on_sua_bai)
         self.danh_sach.yeu_cau_mo_thu_muc.connect(self._on_mo_thu_muc)
+        self.danh_sach.yeu_cau_them_playlist.connect(self._on_them_vao_playlist)
+        self.danh_sach.yeu_cau_tao_playlist_voi_bai.connect(
+            self._on_tao_playlist_voi_bai
+        )
+        self.danh_sach.yeu_cau_go_playlist.connect(self._on_go_khoi_playlist)
+        self.danh_sach.dat_nguon_playlist(self.library.danh_sach_playlist, False)
         self.danh_sach.installEventFilter(self)
 
         self.rong_thu_vien = TrangThaiRong(
@@ -229,6 +253,15 @@ class MainWindow(QMainWindow):
         self.thanh_duoi = PlayerBar(self.cache)
         self._noi_thanh_duoi()
 
+        self.hen_gio = HenGioTat(lay_am_luong=lambda: self.playback.volume, parent=self)
+        self.hen_gio.con_lai_doi.connect(self._on_hen_gio_cap_nhat)
+        self.hen_gio.trang_thai_doi.connect(
+            lambda bat: self._on_hen_gio_cap_nhat(self.hen_gio.nhan_con_lai)
+        )
+        self.hen_gio.doi_am_luong_tam.connect(self.playback.player.set_volume)
+        self.hen_gio.het_gio.connect(self._on_hen_gio_het)
+        self.playback.player.track_finished.connect(self.hen_gio.bao_het_bai)
+
         goc = QVBoxLayout()
         goc.setContentsMargins(0, 0, 0, 0)
         goc.setSpacing(0)
@@ -265,12 +298,51 @@ class MainWindow(QMainWindow):
         self.thanh_duoi.yeu_cau_am_luong.connect(self.playback.set_volume)
         self.thanh_duoi.yeu_cau_ngau_nhien.connect(self._on_ngau_nhien)
         self.thanh_duoi.yeu_cau_lap.connect(self._on_doi_lap)
+        self.thanh_duoi.yeu_cau_hen_gio.connect(self._mo_menu_hen_gio)
+
+    def _cap_nhat_tieu_de_cua_so(self) -> None:
+        dang = self.playback.queue.current
+        if dang is not None and self.playback.player.state == "playing":
+            goc = f"{dang.title} — Mousike"
+        else:
+            goc = "Mousike"
+        con_lai = self.hen_gio.nhan_con_lai
+        self.setWindowTitle(f"{goc} · {con_lai}" if con_lai else goc)
+
+    def _on_hen_gio_cap_nhat(self, nhan: str) -> None:
+        self.thanh_duoi.dat_hen_gio(self.hen_gio.dang_bat, nhan)
+        self._cap_nhat_tieu_de_cua_so()
+
+    def _on_hen_gio_het(self) -> None:
+        self.playback.player.pause()
+        self._cap_nhat_tieu_de_cua_so()
+
+    def tao_menu_hen_gio(self) -> QMenu:
+        menu = QMenu(self)
+        for phut in (15, 30, 45, 60):
+            muc = menu.addAction(f"{phut} phút")
+            muc.triggered.connect(lambda _=False, p=phut: self.hen_gio.dat_phut(p))
+        het_bai = menu.addAction("Hết bài hiện tại")
+        het_bai.triggered.connect(self.hen_gio.dat_het_bai)
+        if self.hen_gio.dang_bat:
+            menu.addSeparator()
+            huy = menu.addAction(f"Tắt hẹn giờ ({self.hen_gio.nhan_con_lai})")
+            huy.triggered.connect(self.hen_gio.huy)
+        return menu
+
+    def _mo_menu_hen_gio(self) -> None:
+        menu = self.tao_menu_hen_gio()
+        vi_tri = self.thanh_duoi.nut_hen_gio.mapToGlobal(
+            self.thanh_duoi.nut_hen_gio.rect().topLeft()
+        )
+        menu.exec(vi_tri)
 
     def _on_doi_trang_thai(self, trang_thai: str) -> None:
         self.thanh_duoi.dat_trang_thai(trang_thai)
         dang_chay = trang_thai == "playing"
         self.danh_sach.dat_dang_chay(dang_chay)
         self.sidebar.dat_trang_thai_phat(dang_chay)
+        self._cap_nhat_tieu_de_cua_so()
 
     def _on_ngau_nhien(self, bat: bool) -> None:
         self.playback.set_shuffle(bat)
@@ -326,13 +398,116 @@ class MainWindow(QMainWindow):
         self.thanh_duoi.dat_bai(track)
         self.sidebar.dat_bai_dang_phat(track)
         self.danh_sach.dat_bai_dang_phat(track.id if track else None)
+        self._cap_nhat_tieu_de_cua_so()
+
+    def _ten_playlist_hien_tai(self) -> str | None:
+        if self.playlist_hien_tai_id is None:
+            return None
+        for pl in self.library.danh_sach_playlist():
+            if pl.id == self.playlist_hien_tai_id:
+                return pl.name
+        self.playlist_hien_tai_id = None
+        return None
 
     def _cap_nhat_tieu_de_trang(self, thong_ke: str = "") -> None:
-        self.nhan_tieu_de_trang.setText(TIEU_DE_MUC.get(self.muc_hien_tai, "Mousike"))
+        ten_pl = (
+            self._ten_playlist_hien_tai() if self.muc_hien_tai == "tat_ca" else None
+        )
+        tieu_de = ten_pl or TIEU_DE_MUC.get(self.muc_hien_tai, "Mousike")
+        self.nhan_tieu_de_trang.setText(tieu_de)
         self.nhan_thong_ke_trang.setText(thong_ke)
+        self.nut_playlist.blockSignals(True)
+        self.nut_playlist.setChecked(ten_pl is not None)
+        self.nut_playlist.setText(f"{ten_pl} ▾" if ten_pl else "Playlist ▾")
+        self.nut_playlist.blockSignals(False)
+
+    def chon_playlist(self, playlist_id: int | None) -> None:
+        self.playlist_hien_tai_id = playlist_id
+        self.danh_sach.dat_nguon_playlist(
+            self.library.danh_sach_playlist, playlist_id is not None
+        )
+        self.nap_lai_danh_sach()
+
+    def tao_menu_playlist(self) -> QMenu:
+        menu = QMenu(self)
+        tat_ca = menu.addAction("Tất cả thư viện")
+        tat_ca.triggered.connect(lambda: self.chon_playlist(None))
+        cac_pl = self.library.danh_sach_playlist()
+        if cac_pl:
+            menu.addSeparator()
+            for pl in cac_pl:
+                dau = "● " if pl.id == self.playlist_hien_tai_id else ""
+                muc = menu.addAction(f"{dau}{pl.name} ({pl.so_bai})")
+                muc.triggered.connect(
+                    lambda _=False, pid=pl.id: self.chon_playlist(pid)
+                )
+        menu.addSeparator()
+        tao = menu.addAction("＋ Tạo playlist mới...")
+        tao.triggered.connect(lambda: self._on_tao_playlist_voi_bai([]))
+        if self.playlist_hien_tai_id is not None:
+            doi_ten = menu.addAction("Đổi tên playlist này...")
+            doi_ten.triggered.connect(self._on_doi_ten_playlist_hien_tai)
+            xoa = menu.addAction("Xoá playlist này")
+            xoa.triggered.connect(self._on_xoa_playlist_hien_tai)
+        return menu
+
+    def _mo_menu_playlist(self) -> None:
+        self.nut_playlist.setChecked(self.playlist_hien_tai_id is not None)
+        menu = self.tao_menu_playlist()
+        vi_tri = self.nut_playlist.mapToGlobal(self.nut_playlist.rect().bottomLeft())
+        menu.exec(vi_tri)
+
+    def _on_them_vao_playlist(self, playlist_id: int, track_ids: list[int]) -> None:
+        so = self.library.them_vao_playlist(playlist_id, track_ids)
+        if so:
+            self.nhan_thong_ke_trang.setText(f"Đã thêm {so} bài vào playlist")
+
+    def _on_tao_playlist_voi_bai(self, track_ids: list[int]) -> None:
+        ten, ok = QInputDialog.getText(
+            self, "Tạo playlist mới", "Tên playlist:"
+        )
+        if not ok or not ten.strip():
+            return
+        try:
+            pl = self.library.tao_playlist(ten)
+        except ValueError:
+            return
+        if track_ids:
+            self.library.them_vao_playlist(pl.id, track_ids)
+        self.chon_playlist(pl.id)
+
+    def _on_go_khoi_playlist(self, track_ids: list[int]) -> None:
+        if self.playlist_hien_tai_id is None:
+            return
+        self.library.xoa_khoi_playlist(self.playlist_hien_tai_id, track_ids)
+        self.nap_lai_danh_sach()
+
+    def _on_doi_ten_playlist_hien_tai(self) -> None:
+        if self.playlist_hien_tai_id is None:
+            return
+        ten_cu = self._ten_playlist_hien_tai() or ""
+        ten_moi, ok = QInputDialog.getText(
+            self, "Đổi tên playlist", "Tên mới:", text=ten_cu
+        )
+        if not ok or not ten_moi.strip():
+            return
+        try:
+            self.library.doi_ten_playlist(self.playlist_hien_tai_id, ten_moi)
+        except ValueError:
+            return
+        self.nap_lai_danh_sach()
+
+    def _on_xoa_playlist_hien_tai(self) -> None:
+        if self.playlist_hien_tai_id is None:
+            return
+        self.library.xoa_playlist(self.playlist_hien_tai_id)
+        self.chon_playlist(None)
 
     def doi_muc(self, ten: str) -> None:
         self.muc_hien_tai = ten
+        if ten != "tat_ca":
+            self.playlist_hien_tai_id = None
+            self.danh_sach.dat_nguon_playlist(self.library.danh_sach_playlist, False)
         if ten == "dang_tai":
             self.chong.setCurrentWidget(self.bang_tai)
         elif ten == "tim":
@@ -352,6 +527,7 @@ class MainWindow(QMainWindow):
         # noi no khong lam gi ca - chi bi lam mo di.
         o_thu_vien = ten in ("tat_ca", "gan_day")
         self.o_tim.setVisible(o_thu_vien)
+        self.nut_playlist.setVisible(ten == "tat_ca")
         self.nut_loc_yeu_thich.setVisible(o_thu_vien)
         self.hop_sap_xep.setVisible(o_thu_vien)
         self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
@@ -527,6 +703,11 @@ class MainWindow(QMainWindow):
             if chu:
                 khop = {t.id for t in self.library.search(chu)}
                 tracks = [t for t in tracks if t.id in khop]
+        elif self.playlist_hien_tai_id is not None:
+            tracks = self.library.bai_trong_playlist(self.playlist_hien_tai_id)
+            if chu:
+                khop = {t.id for t in self.library.search(chu)}
+                tracks = [t for t in tracks if t.id in khop]
         else:
             tracks = self.library.search(chu) if chu else self.library.all_tracks()
 
@@ -567,6 +748,12 @@ class MainWindow(QMainWindow):
                 "Chuột phải vào bài hát rồi chọn “Thêm vào Yêu thích”",
             )
             self.rong_thu_vien.hien_nut(False)
+        elif self.playlist_hien_tai_id is not None:
+            self.rong_thu_vien.dat_chu(
+                "Playlist chưa có bài nào",
+                "Chuột phải vào bài hát trong thư viện để thêm vào playlist này",
+            )
+            self.rong_thu_vien.hien_nut(False)
         else:
             self.rong_thu_vien.dat_chu(
                 "Chưa có bài nào", "Thêm bài đầu tiên từ YouTube"
@@ -578,7 +765,7 @@ class MainWindow(QMainWindow):
         """Xu ly phim tat trong ung dung. Tra True neu da xu ly.
 
         Khi con tro dang nam trong o nhap chu (QLineEdit), chi cho phep cac to
-        hop Ctrl+F, Ctrl+N va Escape - khong bao gio chan Space, M hay mui ten.
+        hop Ctrl+F, Ctrl+N, Ctrl+T va Escape - khong bao gio chan Space, M hay mui ten.
         """
         co_ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
         co_shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
@@ -592,6 +779,10 @@ class MainWindow(QMainWindow):
 
         if co_ctrl and key == Qt.Key.Key_N:
             self._on_them_nhac()
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_T:
+            self._mo_menu_hen_gio()
             return True
 
         if key == Qt.Key.Key_Escape and self.o_tim.text():
@@ -678,6 +869,7 @@ class MainWindow(QMainWindow):
         Van luu trang thai truoc khi thoat - thoat ma mat cho dang nghe thi te
         hon truoc.
         """
+        self.hen_gio.huy()
         self.luu_trang_thai()
         event.accept()
         self.yeu_cau_thoat.emit()
