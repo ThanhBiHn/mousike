@@ -254,6 +254,14 @@ class SettingsPage(QWidget):
             config.get("clipboard_watch_enabled", True),
         )
 
+        self.cong_tac_overlay = self._cong_tac(
+            trong,
+            "Hiện thanh điều khiển nổi ở góc màn hình khi thu gọn",
+            "mini_overlay_enabled",
+            config.get("mini_overlay_enabled", True),
+            "Đổi bài, dừng nhạc và chỉnh âm lượng nhanh mà không cần mở lại cửa sổ.",
+        )
+
     def _nhom_ban_phim(self, config: dict) -> None:
         trong = self._the("BÀN PHÍM")
         self.cong_tac_media = self._cong_tac(

@@ -90,6 +90,8 @@ class MainWindow(QMainWindow):
     """
 
     can_bao_thu_gon = Signal()
+    da_thu_gon = Signal()
+    da_hien_lai = Signal()
     # Bam X la thoat han. Cua so khong tu goi app.quit() - cli noi tin hieu
     # nay vao cho don dep chung, cung cho ma muc Thoat cua khay di qua.
     yeu_cau_thoat = Signal()
@@ -289,6 +291,7 @@ class MainWindow(QMainWindow):
         if not self._da_ap_chrome_toi:
             self._da_ap_chrome_toi = True
             ap_dung_thanh_tieu_de_toi(self)
+        self.da_hien_lai.emit()
 
     def _noi_thanh_duoi(self) -> None:
         self.thanh_duoi.yeu_cau_phat_dung.connect(self.playback.toggle_pause)
@@ -888,6 +891,7 @@ class MainWindow(QMainWindow):
         # icon khay ma khong co gi xay ra.
         self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.hide()
+        self.da_thu_gon.emit()
 
     def _bao_thu_gon_lan_dau(self) -> None:
         config = getattr(self, "_config", None)

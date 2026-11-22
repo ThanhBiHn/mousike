@@ -25,6 +25,8 @@ DEFAULTS = {
     # Doc playlist rieng tu bang cookie dang nhap Chrome. Mac dinh tat: bat len
     # nghia la yt-dlp doc cookie cua tai khoan Google ngay tren may nay.
     "playlist_dung_chrome_cookie": False,
+    # Hien thanh dieu khien noi nho gon o goc duoi-phai khi thu gon cua so.
+    "mini_overlay_enabled": True,
 }
 
 

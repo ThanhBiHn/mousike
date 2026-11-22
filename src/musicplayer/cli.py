@@ -296,6 +296,8 @@ def command_gui(library: Library, config: dict) -> int:
     # khong dang tin vi run() la ham ao ben C++.
     threading.Thread(target=kiem_ytdlp, daemon=True, name="ytdlp-update").start()
 
+    from musicplayer.ui.mini_overlay import MiniOverlay
+
     khay = TrayIcon()
     khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
     khay.yeu_cau_bai_sau.connect(playback.next)
@@ -307,6 +309,34 @@ def command_gui(library: Library, config: dict) -> int:
     playback.state_changed.connect(khay.cap_nhat_trang_thai)
     khay.cap_nhat_bai(playback.queue.current)
     khay.show()
+
+    overlay = MiniOverlay(cua_so.cache)
+    overlay.yeu_cau_phat_dung.connect(playback.toggle_pause)
+    overlay.yeu_cau_bai_sau.connect(playback.next)
+    overlay.yeu_cau_bai_truoc.connect(playback.previous)
+    overlay.yeu_cau_am_luong.connect(playback.set_volume)
+    overlay.yeu_cau_am_luong.connect(cua_so.thanh_duoi.dat_am_luong)
+    cua_so.thanh_duoi.yeu_cau_am_luong.connect(overlay.dat_am_luong)
+    overlay.yeu_cau_hien_cua_so.connect(cua_so.show)
+    overlay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
+    overlay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
+    playback.track_changed.connect(overlay.dat_bai)
+    playback.state_changed.connect(overlay.dat_trang_thai)
+    playback.position_changed.connect(overlay.dat_vi_tri)
+    playback.duration_changed.connect(overlay.dat_thoi_luong)
+    overlay.dat_bai(playback.queue.current)
+    overlay.dat_trang_thai(playback.player.state)
+    overlay.dat_am_luong(playback.volume)
+    if playback.vi_tri_khoi_phuc_ms > 0:
+        overlay.dat_vi_tri(playback.vi_tri_khoi_phuc_ms)
+
+    def hien_overlay_khi_thu_gon() -> None:
+        if load_config(library.paths).get("mini_overlay_enabled", True):
+            overlay.dat_am_luong(playback.volume)
+            overlay.hien_muot()
+
+    cua_so.da_thu_gon.connect(hien_overlay_khi_thu_gon)
+    cua_so.da_hien_lai.connect(overlay.an_muot)
 
     def xep_tu_url(url: str) -> None:
         from musicplayer.url_parse import video_id_tu_url
@@ -422,6 +452,7 @@ def command_gui(library: Library, config: dict) -> int:
             theo_doi.dung()
         if phim is not None:
             phim.dung()
+        overlay.close()
         khay.hide()
 
     def thoat():

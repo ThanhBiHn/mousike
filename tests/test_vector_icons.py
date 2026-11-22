@@ -19,6 +19,8 @@ CAC_ICON = (
     "loa_vua",
     "loa_tat",
     "hen_gio",
+    "mo_rong",
+    "dong",
 )
 
 

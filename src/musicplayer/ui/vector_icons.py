@@ -232,4 +232,31 @@ def ve_icon_vector(
         painter.setBrush(QBrush(mau))
         painter.drawPath(trang)
 
+    elif ten == "mo_rong":
+        # Mui ten mo rong len goc tren-phai (khoi phuc cua so chinh)
+        painter.setPen(_net(mau, 1.6 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(
+            QPointF(cx - 4.2 * s, cy + 4.2 * s),
+            QPointF(cx + 4.2 * s, cy - 4.2 * s),
+        )
+        goc = QPainterPath()
+        goc.moveTo(cx - 0.5 * s, cy - 4.2 * s)
+        goc.lineTo(cx + 4.2 * s, cy - 4.2 * s)
+        goc.lineTo(cx + 4.2 * s, cy + 0.5 * s)
+        painter.drawPath(goc)
+
+    elif ten == "dong":
+        # Dau X toi gian
+        painter.setPen(_net(mau, 1.65 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(
+            QPointF(cx - 3.8 * s, cy - 3.8 * s),
+            QPointF(cx + 3.8 * s, cy + 3.8 * s),
+        )
+        painter.drawLine(
+            QPointF(cx + 3.8 * s, cy - 3.8 * s),
+            QPointF(cx - 3.8 * s, cy + 3.8 * s),
+        )
+
     painter.restore()
