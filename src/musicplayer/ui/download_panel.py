@@ -132,6 +132,8 @@ class DownloadPanel(QWidget):
 
     yeu_cau_thu_lai = Signal(int)
     yeu_cau_xoa = Signal(int)
+    yeu_cau_thu_lai_tat_ca = Signal()
+    yeu_cau_xoa_da_xong = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -154,11 +156,23 @@ class DownloadPanel(QWidget):
         # nut. Nut nhung trong tung dong cua QListView rat phien khi ve lai, va
         # cach chon-roi-bam da dung o trang Tim nhac nen nguoi dung quen roi.
         self.nut_thu_lai = NutCoPhanHoi("Thử lại")
-        self.nut_xoa = NutCoPhanHoi("Xoá khỏi danh sách")
-        for nut in (self.nut_thu_lai, self.nut_xoa):
+        self.nut_xoa = NutCoPhanHoi("Xoá mục")
+        self.nut_thu_lai_tat_ca = NutCoPhanHoi("Thử lại lỗi")
+        self.nut_xoa_da_xong = NutCoPhanHoi("Dọn đã xong")
+        for nut in (
+            self.nut_thu_lai,
+            self.nut_xoa,
+            self.nut_thu_lai_tat_ca,
+            self.nut_xoa_da_xong,
+        ):
             nut.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_thu_lai_tat_ca.setEnabled(False)
+        self.nut_xoa_da_xong.setEnabled(False)
+
         self.nut_thu_lai.clicked.connect(self._on_thu_lai)
         self.nut_xoa.clicked.connect(self._on_xoa)
+        self.nut_thu_lai_tat_ca.clicked.connect(self.yeu_cau_thu_lai_tat_ca)
+        self.nut_xoa_da_xong.clicked.connect(self.yeu_cau_xoa_da_xong)
 
         hang_nut = QHBoxLayout()
         hang_nut.setContentsMargins(0, 0, 0, 0)
@@ -166,6 +180,8 @@ class DownloadPanel(QWidget):
         hang_nut.addWidget(self.nut_thu_lai)
         hang_nut.addWidget(self.nut_xoa)
         hang_nut.addStretch(1)
+        hang_nut.addWidget(self.nut_thu_lai_tat_ca)
+        hang_nut.addWidget(self.nut_xoa_da_xong)
 
         goc = QVBoxLayout(self)
         goc.setContentsMargins(0, 0, 0, 0)
@@ -206,6 +222,10 @@ class DownloadPanel(QWidget):
         self.chong.setCurrentWidget(
             self.danh_sach if danh_sach else self.rong
         )
+        co_loi = any(m.status == TrangThai.THAT_BAI for m in danh_sach)
+        co_xong = any(m.status == TrangThai.XONG for m in danh_sach)
+        self.nut_thu_lai_tat_ca.setEnabled(co_loi)
+        self.nut_xoa_da_xong.setEnabled(co_xong)
 
     def dat_tien_trinh(self, muc_id: int, phan_tram: int) -> None:
         self._model.dat_tien_trinh(muc_id, phan_tram)

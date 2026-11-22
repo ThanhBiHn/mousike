@@ -147,10 +147,26 @@ class DownloadManager(QObject):
     def thu_lai(self, muc_id: int) -> None:
         self.queue_store.thu_lai(muc_id)
         self.hang_doi_doi.emit()
+        if self._dong_ho.isActive():
+            self.dieu_phoi()
+
+    def thu_lai_tat_ca_loi(self) -> int:
+        so = self.queue_store.thu_lai_tat_ca_loi()
+        if so:
+            self.hang_doi_doi.emit()
+            if self._dong_ho.isActive():
+                self.dieu_phoi()
+        return so
 
     def xoa(self, muc_id: int) -> None:
         self.queue_store.xoa(muc_id)
         self.hang_doi_doi.emit()
+
+    def xoa_da_xong(self) -> int:
+        so = self.queue_store.xoa_da_xong()
+        if so:
+            self.hang_doi_doi.emit()
+        return so
 
     def _het_tam_dung(self) -> None:
         self._tam_dung_toi = None

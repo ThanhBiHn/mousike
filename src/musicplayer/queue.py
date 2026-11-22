@@ -168,6 +168,82 @@ class Queue:
             self._pos = min(max(0, pos_cu), len(self._order) - 1)
         return bi_xoa_hien_tai
 
+    def _tim_hoac_them_track(self, track: Track) -> int:
+        for i, t in enumerate(self._tracks):
+            if t.id == track.id:
+                self._tracks[i] = track
+                return i
+        self._tracks.append(track)
+        return len(self._tracks) - 1
+
+    def chen_ke_tiep(self, tracks: list[Track]) -> int:
+        """Chen cac bai ngay sau bai dang phat ma khong ngat nhac hien tai."""
+        if not tracks:
+            return 0
+        if not self._tracks or self._pos < 0:
+            self.dat_tracks(tracks, 0)
+            return len(tracks)
+
+        dang_nghe_idx = self._order[self._pos]
+        can_chen: list[int] = []
+        for track in tracks:
+            idx = self._tim_hoac_them_track(track)
+            if idx == dang_nghe_idx or idx in can_chen:
+                continue
+            can_chen.append(idx)
+
+        if not can_chen:
+            return 0
+
+        # Go vi tri cu trong _order (neu da nam trong hang) truoc khi chen sau _pos.
+        tap = set(can_chen)
+        order_moi: list[int] = []
+        pos_moi = self._pos
+        for vi_tri, idx in enumerate(self._order):
+            if idx in tap:
+                if vi_tri < self._pos:
+                    pos_moi -= 1
+                continue
+            order_moi.append(idx)
+
+        self._pos = pos_moi
+        vi_tri_chen = self._pos + 1
+        order_moi[vi_tri_chen:vi_tri_chen] = can_chen
+        self._order = order_moi
+        return len(can_chen)
+
+    def them_vao_cuoi(self, tracks: list[Track]) -> int:
+        """Them cac bai vao cuoi thu tu phat hien tai."""
+        if not tracks:
+            return 0
+        if not self._tracks or self._pos < 0:
+            self.dat_tracks(tracks, 0)
+            return len(tracks)
+
+        so = 0
+        for track in tracks:
+            idx = self._tim_hoac_them_track(track)
+            if idx not in self._order:
+                self._order.append(idx)
+                so += 1
+            elif self._order[self._pos] != idx:
+                # Chuyen xuong cuoi hang doi neu dang nam phia truoc/giua.
+                vi_tri = self._order.index(idx)
+                if vi_tri < self._pos:
+                    self._pos -= 1
+                self._order.pop(vi_tri)
+                self._order.append(idx)
+                so += 1
+        return so
+
+    def cap_nhat_track(self, track: Track) -> bool:
+        """Dong bo lai metadata cua bai da sua trong hang doi hien tai."""
+        for i, t in enumerate(self._tracks):
+            if t.id == track.id:
+                self._tracks[i] = track
+                return True
+        return False
+
     def advance_on_finish(self) -> Track | None:
         """Bai hat tu phat het."""
         if not self._tracks:

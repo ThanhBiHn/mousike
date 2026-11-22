@@ -1,6 +1,14 @@
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+import subprocess
+import sys
+
+from PySide6.QtCore import QEvent, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -13,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from musicplayer.config import load_config, save_config
 from musicplayer.library import Library
+from musicplayer.metadata import strip_accents
 from musicplayer.playback import Playback
 from musicplayer.queue import RepeatMode
 from musicplayer.ui.covers import BoNhoDemAnhBia
@@ -41,6 +50,13 @@ TIEU_DE_MUC = {
     "tim": "Thêm nhạc từ YouTube",
     "cai_dat": "Cài đặt",
 }
+
+SAP_XEP_TUY_CHON = (
+    ("mac_dinh", "Mới thêm"),
+    ("ten", "Tên A–Z"),
+    ("nghe_si", "Nghệ sĩ"),
+    ("thoi_luong", "Thời lượng"),
+)
 
 
 def _dinh_dang_tong_thoi_luong(tong_giay: int) -> str:
@@ -102,17 +118,40 @@ class MainWindow(QMainWindow):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom
         )
 
+        self.nut_loc_yeu_thich = NutCoPhanHoi("★ Yêu thích")
+        self.nut_loc_yeu_thich.setObjectName("nut_loc_nho")
+        self.nut_loc_yeu_thich.setCheckable(True)
+        self.nut_loc_yeu_thich.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_loc_yeu_thich.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.nut_loc_yeu_thich.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.nut_loc_yeu_thich.toggled.connect(lambda _: self.nap_lai_danh_sach())
+
+        self.hop_sap_xep = QComboBox()
+        self.hop_sap_xep.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hop_sap_xep.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hop_sap_xep.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        for khoa, nhan in SAP_XEP_TUY_CHON:
+            self.hop_sap_xep.addItem(nhan, khoa)
+        self.hop_sap_xep.currentIndexChanged.connect(lambda _: self.nap_lai_danh_sach())
+
         hang_tieu_de = QHBoxLayout()
         hang_tieu_de.setContentsMargins(0, 0, 0, 0)
-        hang_tieu_de.setSpacing(SO_DO["le"])
+        hang_tieu_de.setSpacing(SO_DO["le_nho"])
         hang_tieu_de.addWidget(self.nhan_tieu_de_trang)
         hang_tieu_de.addWidget(self.nhan_thong_ke_trang, 1)
+        hang_tieu_de.addWidget(self.nut_loc_yeu_thich)
+        hang_tieu_de.addWidget(self.hop_sap_xep)
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Lọc trong thư viện...")
+        self.o_tim.setPlaceholderText("Lọc trong thư viện... (Ctrl+F)")
         self.o_tim.setClearButtonEnabled(True)
         self.o_tim.addAction(_icon_tim_kiem(), QLineEdit.ActionPosition.LeadingPosition)
         self.o_tim.textChanged.connect(self._on_loc)
+        self.o_tim.installEventFilter(self)
 
         self.nut_them = NutCoPhanHoi("Thêm nhạc")
         self.nut_them.setObjectName("nut_chinh")
@@ -136,6 +175,12 @@ class MainWindow(QMainWindow):
         self.danh_sach = TrackListView(self.cache)
         self.danh_sach.yeu_cau_phat.connect(self._on_yeu_cau_phat)
         self.danh_sach.yeu_cau_xoa.connect(self._on_yeu_cau_xoa)
+        self.danh_sach.yeu_cau_phat_tiep.connect(self._on_phat_tiep)
+        self.danh_sach.yeu_cau_them_cuoi.connect(self._on_them_cuoi)
+        self.danh_sach.yeu_cau_doi_yeu_thich.connect(self._on_doi_yeu_thich)
+        self.danh_sach.yeu_cau_sua.connect(self._on_sua_bai)
+        self.danh_sach.yeu_cau_mo_thu_muc.connect(self._on_mo_thu_muc)
+        self.danh_sach.installEventFilter(self)
 
         self.rong_thu_vien = TrangThaiRong(
             "Chưa có bài nào",
@@ -305,12 +350,90 @@ class MainWindow(QMainWindow):
 
         # O loc chi loc thu vien. Truoc ban nay no van HIEN o trang Dang tai,
         # noi no khong lam gi ca - chi bi lam mo di.
-        self.o_tim.setVisible(ten in ("tat_ca", "gan_day"))
+        o_thu_vien = ten in ("tat_ca", "gan_day")
+        self.o_tim.setVisible(o_thu_vien)
+        self.nut_loc_yeu_thich.setVisible(o_thu_vien)
+        self.hop_sap_xep.setVisible(o_thu_vien)
         self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
         self._cap_nhat_tieu_de_trang("")
         if ten == "dang_tai":
             self.nap_lai_hang_doi()
         self.nap_lai_danh_sach()
+
+    def _on_phat_tiep(self, tracks: list) -> None:
+        so = self.playback.chen_ke_tiep(tracks)
+        if so:
+            self.nhan_thong_ke_trang.setText(f"Đã xếp {so} bài phát tiếp theo")
+
+    def _on_them_cuoi(self, tracks: list) -> None:
+        so = self.playback.them_vao_cuoi(tracks)
+        if so:
+            self.nhan_thong_ke_trang.setText(f"Đã thêm {so} bài vào cuối hàng đợi")
+
+    def _on_doi_yeu_thich(self, ids: list[int], yeu_thich: bool) -> None:
+        for track_id in ids:
+            self.library.dat_yeu_thich(track_id, yeu_thich)
+            moi = self.library.track_by_id(track_id)
+            if moi is not None:
+                self.playback.cap_nhat_track(moi)
+        self.nap_lai_danh_sach()
+
+    def sua_thong_tin_bai(self, track_id: int, title: str, artist: str) -> bool:
+        """Cap nhat ten bai va nghe si khong mo hop thoai (dung cho ca UI va test)."""
+        try:
+            moi = self.library.cap_nhat_thong_tin(track_id, title, artist)
+        except ValueError:
+            return False
+        if moi is None:
+            return False
+        self.playback.cap_nhat_track(moi)
+        self.nap_lai_danh_sach()
+        return True
+
+    def _on_sua_bai(self, track_id: int) -> None:
+        track = self.library.track_by_id(track_id)
+        if track is None:
+            return
+        hop = QDialog(self)
+        hop.setWindowTitle("Sửa thông tin bài hát")
+        hop.setMinimumWidth(380)
+
+        o_ten = QLineEdit(track.title)
+        o_nghe_si = QLineEdit(track.artist)
+
+        bieu_mau = QFormLayout()
+        bieu_mau.setSpacing(SO_DO["le_nho"])
+        bieu_mau.addRow("Tên bài:", o_ten)
+        bieu_mau.addRow("Nghệ sĩ:", o_nghe_si)
+
+        nut_hop = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        nut_hop.button(QDialogButtonBox.StandardButton.Save).setText("Lưu")
+        nut_hop.button(QDialogButtonBox.StandardButton.Cancel).setText("Huỷ")
+        nut_hop.accepted.connect(hop.accept)
+        nut_hop.rejected.connect(hop.reject)
+
+        cot = QVBoxLayout(hop)
+        cot.setContentsMargins(SO_DO["le_lon"], SO_DO["le_lon"], SO_DO["le_lon"], SO_DO["le_lon"])
+        cot.setSpacing(SO_DO["le"])
+        cot.addLayout(bieu_mau)
+        cot.addWidget(nut_hop)
+
+        if hop.exec() == QDialog.DialogCode.Accepted:
+            self.sua_thong_tin_bai(track_id, o_ten.text(), o_nghe_si.text())
+
+    def _on_mo_thu_muc(self, track_id: int) -> None:
+        track = self.library.track_by_id(track_id)
+        if track is None:
+            return
+        tep = (self.library.paths.music_dir / track.file_path).resolve()
+        if sys.platform == "win32" and tep.exists():
+            subprocess.Popen(["explorer", f"/select,{tep}"])
+            return
+        thu_muc = tep.parent if tep.parent.exists() else self.library.paths.music_dir
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(thu_muc)))
 
     def loi_xac_nhan_xoa(self, ids: list) -> str:
         """Chu trong hop xac nhan. Tach rieng de test doc duoc ma khong phai
@@ -384,6 +507,19 @@ class MainWindow(QMainWindow):
     def _on_loc(self, chu: str) -> None:
         self.nap_lai_danh_sach()
 
+    def _sap_xep_tracks(self, tracks: list) -> list:
+        khoa = self.hop_sap_xep.currentData()
+        if khoa == "ten":
+            return sorted(tracks, key=lambda t: strip_accents(t.title))
+        if khoa == "nghe_si":
+            return sorted(
+                tracks,
+                key=lambda t: (strip_accents(t.artist), strip_accents(t.title)),
+            )
+        if khoa == "thoi_luong":
+            return sorted(tracks, key=lambda t: t.duration_sec, reverse=True)
+        return tracks
+
     def _tracks_hien_tai(self) -> list:
         chu = self.o_tim.text().strip()
         if self.muc_hien_tai == "gan_day":
@@ -391,8 +527,12 @@ class MainWindow(QMainWindow):
             if chu:
                 khop = {t.id for t in self.library.search(chu)}
                 tracks = [t for t in tracks if t.id in khop]
-            return tracks
-        return self.library.search(chu) if chu else self.library.all_tracks()
+        else:
+            tracks = self.library.search(chu) if chu else self.library.all_tracks()
+
+        if self.nut_loc_yeu_thich.isChecked():
+            tracks = [t for t in tracks if t.is_favorite]
+        return self._sap_xep_tracks(tracks)
 
     def nap_lai_danh_sach(self) -> None:
         if self.muc_hien_tai in ("dang_tai", "tim", "cai_dat"):
@@ -421,12 +561,95 @@ class MainWindow(QMainWindow):
             # Bam "Them nhac" o day la vo nghia: van de la chu dang loc, khong
             # phai thu vien trong.
             self.rong_thu_vien.hien_nut(False)
+        elif self.nut_loc_yeu_thich.isChecked():
+            self.rong_thu_vien.dat_chu(
+                "Chưa có bài yêu thích nào",
+                "Chuột phải vào bài hát rồi chọn “Thêm vào Yêu thích”",
+            )
+            self.rong_thu_vien.hien_nut(False)
         else:
             self.rong_thu_vien.dat_chu(
                 "Chưa có bài nào", "Thêm bài đầu tiên từ YouTube"
             )
             self.rong_thu_vien.hien_nut(True)
         self.chong_danh_sach.setCurrentWidget(self.rong_thu_vien)
+
+    def xu_ly_phim_tat(self, key: int, modifiers, dang_go_chu: bool = False) -> bool:
+        """Xu ly phim tat trong ung dung. Tra True neu da xu ly.
+
+        Khi con tro dang nam trong o nhap chu (QLineEdit), chi cho phep cac to
+        hop Ctrl+F, Ctrl+N va Escape - khong bao gio chan Space, M hay mui ten.
+        """
+        co_ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
+        co_shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+
+        if co_ctrl and key == Qt.Key.Key_F:
+            if self.muc_hien_tai not in ("tat_ca", "gan_day"):
+                self.doi_muc("tat_ca")
+            self.o_tim.setFocus()
+            self.o_tim.selectAll()
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_N:
+            self._on_them_nhac()
+            return True
+
+        if key == Qt.Key.Key_Escape and self.o_tim.text():
+            self.o_tim.clear()
+            return True
+
+        if dang_go_chu:
+            return False
+
+        if key == Qt.Key.Key_Space and not co_ctrl:
+            self.playback.toggle_pause()
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_Right:
+            self.playback.next()
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_Left:
+            self.playback.previous()
+            return True
+
+        if key == Qt.Key.Key_Right and not co_ctrl:
+            self.playback.tua_tuong_doi(15000 if co_shift else 5000)
+            return True
+
+        if key == Qt.Key.Key_Left and not co_ctrl:
+            self.playback.tua_tuong_doi(-15000 if co_shift else -5000)
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_Up:
+            moi = self.playback.doi_am_luong_tuong_doi(5)
+            self.thanh_duoi.dat_am_luong(moi)
+            return True
+
+        if co_ctrl and key == Qt.Key.Key_Down:
+            moi = self.playback.doi_am_luong_tuong_doi(-5)
+            self.thanh_duoi.dat_am_luong(moi)
+            return True
+
+        if key == Qt.Key.Key_M and not co_ctrl:
+            self.thanh_duoi._on_bam_loa()
+            return True
+
+        return False
+
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.KeyPress:
+            dang_go = isinstance(obj, QLineEdit)
+            if self.xu_ly_phim_tat(event.key(), event.modifiers(), dang_go_chu=dang_go):
+                return True
+        return super().eventFilter(obj, event)
+
+    def keyPressEvent(self, event) -> None:
+        dang_go = isinstance(QApplication.focusWidget(), QLineEdit)
+        if self.xu_ly_phim_tat(event.key(), event.modifiers(), dang_go_chu=dang_go):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def dat_config(self, config: dict, paths) -> None:
         self._config = config
@@ -495,6 +718,8 @@ class MainWindow(QMainWindow):
         manager.tien_trinh.connect(self.bang_tai.dat_tien_trinh)
         self.bang_tai.yeu_cau_thu_lai.connect(manager.thu_lai)
         self.bang_tai.yeu_cau_xoa.connect(manager.xoa)
+        self.bang_tai.yeu_cau_thu_lai_tat_ca.connect(manager.thu_lai_tat_ca_loi)
+        self.bang_tai.yeu_cau_xoa_da_xong.connect(manager.xoa_da_xong)
         manager.tai_xong.connect(lambda _: self.nap_lai_danh_sach())
         # Bai vua tai xong phai chuyen nhan "Da co" ngay tren trang tim kiem.
         manager.tai_xong.connect(lambda _: self.trang_tim.lam_moi_da_co())

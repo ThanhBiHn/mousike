@@ -98,6 +98,7 @@ class TrackDelegate(QStyledItemDelegate):
                 bia=self.cache.lay(track.cover_path, SO_DO["bia_nho"]),
                 chu_dau=(track.title or "?")[:1].upper(),
                 dang_phat=dang_phat,
+                yeu_thich=bool(getattr(track, "is_favorite", False)),
             ),
             di_qua=bool(option.state & QStyle.StateFlag.State_MouseOver),
             dang_chon=bool(option.state & QStyle.StateFlag.State_Selected),
@@ -110,6 +111,11 @@ class TrackListView(QListView):
     # Danh sach id, khong phai chi so dong: chi so dong cua danh sach DANG HIEN
     # khong phai chi so trong thu vien, va sau khi loc thi hai cai lech nhau.
     yeu_cau_xoa = Signal(list)
+    yeu_cau_phat_tiep = Signal(list)
+    yeu_cau_them_cuoi = Signal(list)
+    yeu_cau_doi_yeu_thich = Signal(list, bool)
+    yeu_cau_sua = Signal(int)
+    yeu_cau_mo_thu_muc = Signal(int)
 
     def __init__(self, cache: BoNhoDemAnhBia, parent=None):
         super().__init__(parent)
@@ -156,13 +162,18 @@ class TrackListView(QListView):
         if index.isValid():
             self.yeu_cau_phat.emit(index.row())
 
-    def id_dang_chon(self) -> list[int]:
-        ids = []
-        for index in self.selectionModel().selectedIndexes():
+    def tracks_dang_chon(self) -> list[Track]:
+        ket_qua: list[Track] = []
+        for index in sorted(
+            self.selectionModel().selectedIndexes(), key=lambda i: i.row()
+        ):
             track = index.data(VAI_TRO_TRACK)
             if track is not None:
-                ids.append(track.id)
-        return ids
+                ket_qua.append(track)
+        return ket_qua
+
+    def id_dang_chon(self) -> list[int]:
+        return [t.id for t in self.tracks_dang_chon()]
 
     def tao_menu(self) -> QMenu | None:
         """Menu chuot phai. Tra None khi khong co bai nao duoc chon.
@@ -171,10 +182,36 @@ class TrackListView(QListView):
         phai mo mot menu that - menu that chan luong cho toi khi nguoi dung
         bam, va test se treo.
         """
-        ids = self.id_dang_chon()
-        if not ids:
+        tracks = self.tracks_dang_chon()
+        if not tracks:
             return None
+        ids = [t.id for t in tracks]
         menu = QMenu(self)
+
+        phat_tiep = menu.addAction("Phát tiếp theo")
+        phat_tiep.triggered.connect(lambda: self.yeu_cau_phat_tiep.emit(tracks))
+
+        them_cuoi = menu.addAction("Thêm vào cuối hàng đợi")
+        them_cuoi.triggered.connect(lambda: self.yeu_cau_them_cuoi.emit(tracks))
+
+        menu.addSeparator()
+
+        tat_ca_yeu_thich = all(getattr(t, "is_favorite", False) for t in tracks)
+        nhan_yt = "Bỏ khỏi Yêu thích" if tat_ca_yeu_thich else "Thêm vào Yêu thích"
+        muc_yt = menu.addAction(nhan_yt)
+        muc_yt.triggered.connect(
+            lambda: self.yeu_cau_doi_yeu_thich.emit(ids, not tat_ca_yeu_thich)
+        )
+
+        if len(tracks) == 1:
+            sua = menu.addAction("Sửa thông tin...")
+            sua.triggered.connect(lambda: self.yeu_cau_sua.emit(tracks[0].id))
+
+            mo_tm = menu.addAction("Mở thư mục chứa file")
+            mo_tm.triggered.connect(lambda: self.yeu_cau_mo_thu_muc.emit(tracks[0].id))
+
+        menu.addSeparator()
+
         nhan = "Xoá khỏi thư viện" if len(ids) == 1 else f"Xoá {len(ids)} bài"
         hanh_dong = menu.addAction(nhan)
         hanh_dong.triggered.connect(lambda: self.yeu_cau_xoa.emit(ids))
@@ -190,6 +227,11 @@ class TrackListView(QListView):
             ids = self.id_dang_chon()
             if ids:
                 self.yeu_cau_xoa.emit(ids)
+            return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            idx = self.currentIndex()
+            if idx.isValid():
+                self.yeu_cau_phat.emit(idx.row())
             return
         super().keyPressEvent(event)
 

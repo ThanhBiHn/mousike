@@ -65,6 +65,7 @@ class Track(NewTrack):
     id: int
     added_at: str
     last_played_at: str | None = None
+    is_favorite: bool = False
 
 
 @dataclass
@@ -103,8 +104,16 @@ class Library:
         nguoi dung thi da co du lieu. Nen phai kiem tung cot roi ALTER TABLE.
         """
         cot = {r["name"] for r in self._conn.execute("PRAGMA table_info(tracks)")}
+        da_sua = False
         if "last_played_at" not in cot:
             self._conn.execute("ALTER TABLE tracks ADD COLUMN last_played_at TEXT")
+            da_sua = True
+        if "is_favorite" not in cot:
+            self._conn.execute(
+                "ALTER TABLE tracks ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0"
+            )
+            da_sua = True
+        if da_sua:
             self._conn.commit()
 
     def close(self) -> None:
@@ -157,6 +166,7 @@ class Library:
             source=row["source"],
             added_at=row["added_at"],
             last_played_at=row["last_played_at"],
+            is_favorite=bool(row["is_favorite"]),
         )
 
     def search(self, query: str) -> list[Track]:
@@ -226,6 +236,46 @@ class Library:
             (limit,),
         ).fetchall()
         return [self._to_track(row) for row in rows]
+
+    def dat_yeu_thich(self, track_id: int, yeu_thich: bool) -> None:
+        self._conn.execute(
+            "UPDATE tracks SET is_favorite = ? WHERE id = ?",
+            (1 if yeu_thich else 0, track_id),
+        )
+        self._conn.commit()
+
+    def favorite_tracks(self) -> list[Track]:
+        rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE is_favorite = 1
+               ORDER BY added_at DESC"""
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
+
+    def cap_nhat_thong_tin(
+        self, track_id: int, title: str, artist: str
+    ) -> Track | None:
+        """Cap nhat ten bai va nghe si, dong thoi tinh lai cot tim khong dau."""
+        ten_sach = title.strip()
+        nghe_si_sach = artist.strip()
+        if not ten_sach:
+            raise ValueError("Ten bai hat khong duoc de trong")
+        cursor = self._conn.execute(
+            """UPDATE tracks
+               SET title = ?, artist = ?, title_norm = ?, artist_norm = ?
+               WHERE id = ?""",
+            (
+                ten_sach,
+                nghe_si_sach,
+                strip_accents(ten_sach),
+                strip_accents(nghe_si_sach),
+                track_id,
+            ),
+        )
+        self._conn.commit()
+        if cursor.rowcount == 0:
+            return None
+        return self.track_by_id(track_id)
 
     def cleanup_orphans(self) -> KetQuaDon:
         """Don hai chieu, nhung KHONG BAO GIO xoa file nhac.

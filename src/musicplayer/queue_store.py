@@ -159,9 +159,26 @@ class QueueStore:
         )
         self._conn.commit()
 
+    def thu_lai_tat_ca_loi(self) -> int:
+        cursor = self._conn.execute(
+            "UPDATE download_queue SET status = ?, attempts = 0,"
+            " error_code = NULL, error_message = NULL WHERE status = ?",
+            (str(TrangThai.CHO), str(TrangThai.THAT_BAI)),
+        )
+        self._conn.commit()
+        return cursor.rowcount
+
     def xoa(self, muc_id: int) -> None:
         self._conn.execute("DELETE FROM download_queue WHERE id = ?", (muc_id,))
         self._conn.commit()
+
+    def xoa_da_xong(self) -> int:
+        cursor = self._conn.execute(
+            "DELETE FROM download_queue WHERE status = ?",
+            (str(TrangThai.XONG),),
+        )
+        self._conn.commit()
+        return cursor.rowcount
 
     def tat_ca(self) -> list[MucHangDoi]:
         rows = self._conn.execute(

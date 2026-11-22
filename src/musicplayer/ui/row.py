@@ -22,6 +22,7 @@ TI_LE_COT_PHAT = (0.5, 0.9, 0.35)
 
 RONG_CHU_PHAI = 64
 RONG_CHI_BAO = 24
+RONG_SAO = 20
 
 
 @dataclass
@@ -32,6 +33,7 @@ class DuLieuDong:
     bia: QPixmap | None = None
     chu_dau: str = "?"
     dang_phat: bool = False
+    yeu_thich: bool = False
     phan_tram: int | None = None
     mau_chu_phai: str = "chu_mo"
     mau_phu: str = "chu_vua"
@@ -111,6 +113,27 @@ def _ve_chi_bao_phat(
     painter.restore()
 
 
+def _ve_sao_yeu_thich(painter: QPainter, cx: float, cy: float) -> None:
+    """Ve ngoi sao 5 canh vector bang QPainter (khong le thuoc font)."""
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(QColor(MAU["nhan"])))
+    duong = QPainterPath()
+    r_ngoai, r_trong = 5.4, 2.35
+    for i in range(10):
+        goc = -math.pi / 2 + i * math.pi / 5
+        r = r_ngoai if i % 2 == 0 else r_trong
+        px = cx + r * math.cos(goc)
+        py = cy + r * math.sin(goc)
+        if i == 0:
+            duong.moveTo(px, py)
+        else:
+            duong.lineTo(px, py)
+    duong.closeSubpath()
+    painter.drawPath(duong)
+    painter.restore()
+
+
 def ve_dong(
     painter: QPainter,
     o: QRect,
@@ -128,8 +151,9 @@ def ve_dong(
 
     rong_phai = RONG_CHU_PHAI if du_lieu.chu_phai else 0
     rong_chi_bao = RONG_CHI_BAO if du_lieu.dang_phat else 0
+    rong_sao = RONG_SAO if du_lieu.yeu_thich else 0
     trai = bia_o.right() + SO_DO["le"]
-    phai = o.right() - SO_DO["le"] - rong_phai - rong_chi_bao
+    phai = o.right() - SO_DO["le"] - rong_phai - rong_chi_bao - rong_sao
     # Cua so thu hep het co thi phai co the nam ben trai trai. Khong duoc de
     # ra be rong am.
     rong_chu = max(0, phai - trai)
@@ -167,8 +191,13 @@ def ve_dong(
             painter.setBrush(QBrush(QColor(MAU["nhan"])))
             painter.drawRoundedRect(QRectF(trai, thanh_y, rong_xong, 3), 1.5, 1.5)
 
+    x_hien_tai = phai
+    if du_lieu.yeu_thich:
+        _ve_sao_yeu_thich(painter, x_hien_tai + RONG_SAO / 2.0, float(o.center().y()))
+        x_hien_tai += RONG_SAO
+
     if du_lieu.dang_phat:
-        _ve_chi_bao_phat(painter, phai + 4, o.center().y(), pha_song)
+        _ve_chi_bao_phat(painter, x_hien_tai + 4, o.center().y(), pha_song)
 
     if du_lieu.chu_phai:
         painter.setFont(_font("nho", so_deu=True))

@@ -156,11 +156,51 @@ class Playback(QObject):
     def seek(self, ms: int) -> None:
         self._id_khoi_phuc = None
         self._vi_tri_khoi_phuc_ms = 0
-        self.player.seek(ms)
+        self.player.seek(max(0, int(ms)))
+
+    def tua_tuong_doi(self, delta_ms: int) -> None:
+        """Tua nhanh/lui theo khoang tuong doi (dung cho phim tat mui ten)."""
+        if self.queue.current is None:
+            return
+        hien_tai = self.player.position_ms
+        if hien_tai == 0 and self.vi_tri_khoi_phuc_ms > 0:
+            hien_tai = self.vi_tri_khoi_phuc_ms
+        tong = getattr(self.player, "duration_ms", 0) or (
+            self.queue.current.duration_sec * 1000
+        )
+        dich = max(0, hien_tai + int(delta_ms))
+        if tong > 0:
+            dich = min(tong, dich)
+        self.seek(dich)
 
     def set_volume(self, level: int) -> None:
         self._volume = max(0, min(100, int(level)))
         self.player.set_volume(self._volume)
+
+    def doi_am_luong_tuong_doi(self, delta: int) -> int:
+        self.set_volume(self._volume + int(delta))
+        return self._volume
+
+    def chen_ke_tiep(self, tracks: list) -> int:
+        truoc_rong = self.queue.current is None
+        so = self.queue.chen_ke_tiep(tracks)
+        if truoc_rong and self.queue.current is not None:
+            self.track_changed.emit(self.queue.current)
+        return so
+
+    def them_vao_cuoi(self, tracks: list) -> int:
+        truoc_rong = self.queue.current is None
+        so = self.queue.them_vao_cuoi(tracks)
+        if truoc_rong and self.queue.current is not None:
+            self.track_changed.emit(self.queue.current)
+        return so
+
+    def cap_nhat_track(self, track) -> None:
+        if track is None:
+            return
+        self.queue.cap_nhat_track(track)
+        if self.queue.current is not None and self.queue.current.id == track.id:
+            self.track_changed.emit(track)
 
     def set_repeat(self, mode: RepeatMode) -> None:
         self.queue.set_repeat(mode)

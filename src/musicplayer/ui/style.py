@@ -324,6 +324,64 @@ QMenu::item:selected {{
     color: {nhan};
 }}
 
+QMenu::separator {{
+    height: 1px;
+    background-color: {vien};
+    margin: 4px 8px;
+}}
+
+QPushButton#nut_loc_nho {{
+    background-color: {nen_noi};
+    border: 1px solid {vien};
+    color: {chu_vua};
+    font-size: {nho}px;
+    padding: 4px 10px;
+    border-radius: {bo_goc}px;
+}}
+
+QPushButton#nut_loc_nho:hover {{
+    background-color: {nen_chon};
+    color: {chu};
+    border: 1px solid {chu_mo};
+}}
+
+QPushButton#nut_loc_nho:checked {{
+    background-color: {nen_chon};
+    border: 1px solid {nhan};
+    color: {nhan};
+    font-weight: 600;
+}}
+
+QComboBox {{
+    background-color: {nen_noi};
+    border: 1px solid {vien};
+    border-radius: {bo_goc}px;
+    padding: 4px 10px;
+    color: {chu_vua};
+    font-size: {nho}px;
+}}
+
+QComboBox:hover {{
+    border: 1px solid {chu_mo};
+    color: {chu};
+}}
+
+QComboBox::drop-down {{
+    border: none;
+    width: 18px;
+}}
+
+QComboBox QAbstractItemView {{
+    background-color: {nen_noi};
+    border: 1px solid {vien};
+    border-radius: {bo_goc}px;
+    color: {chu};
+    selection-background-color: {nen_chon};
+    selection-color: {nhan};
+    outline: none;
+    padding: 4px;
+}}
+
 QScrollBar:vertical {{
     background: transparent;
     width: 8px;
