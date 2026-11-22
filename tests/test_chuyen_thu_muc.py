@@ -182,3 +182,18 @@ def test_doi_ten_hong_thi_van_khong_xoa_nguon(tmp_path, monkeypatch):
     assert ra.ok is False
     assert nguon.exists()
     assert len(list(nguon.rglob("*.m4a"))) == 2
+
+
+def test_chuyen_vao_thu_muc_dich_rong_da_ton_tai(tmp_path):
+    """Nguoi dung thuong tao san mot thu muc trong roi moi chon trong QFileDialog.
+    Tren Windows Path.rename nem FileExistsError neu khong don thu muc rong truoc."""
+    nguon = dung_thu_vien(tmp_path / "nhac", so_bai=2)
+    dich = tmp_path / "cho moi"
+    dich.mkdir()
+
+    ra = chuyen(nguon, dich)
+
+    assert ra.ok is True
+    assert ra.so_file == 2
+    assert not nguon.exists()
+    assert (dich / "Nghe si 0" / "bai 0.m4a").exists()

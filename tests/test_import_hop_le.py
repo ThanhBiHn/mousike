@@ -53,3 +53,5 @@ def test_cua_so_chinh_co_duong_thoat_duoc_noi():
     so ma app van chay ngam trong khay - dung thu dang muon bo."""
     ma = (GOC / "musicplayer" / "cli.py").read_text(encoding="utf-8")
     assert "cua_so.yeu_cau_thoat.connect(" in ma
+    assert "cua_so.thu_vien_doi.connect(" in ma
+    assert "dong_ho_luu.start(" in ma

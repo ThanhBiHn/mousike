@@ -108,3 +108,24 @@ def test_file_da_mat_thi_xoa_van_chay(library):
 
 def test_xoa_id_khong_ton_tai_thi_khong_nem(library):
     library.remove(9999, delete_file=True)
+
+
+def test_xoa_kem_file_thi_xoa_luon_anh_bia(library):
+    track_id = library.add(make_track())
+    _tao_file(library, track_id)
+    bia = library.paths.covers_dir / "abc123.jpg"
+    bia.write_bytes(b"anh gia")
+
+    library.remove(track_id, delete_file=True)
+
+    assert not bia.exists()
+
+
+def test_khong_xoa_file_thi_giu_nguyen_anh_bia(library):
+    track_id = library.add(make_track())
+    bia = library.paths.covers_dir / "abc123.jpg"
+    bia.write_bytes(b"anh gia")
+
+    library.remove(track_id, delete_file=False)
+
+    assert bia.exists()

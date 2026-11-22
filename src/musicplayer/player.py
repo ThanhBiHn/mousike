@@ -27,6 +27,7 @@ class Player(QObject):
         self._audio = QAudioOutput(self)
         self._player.setAudioOutput(self._audio)
         self._state = "stopped"
+        self._vi_tri_cho_ms: int | None = None
 
         self._player.positionChanged.connect(self.position_changed)
         self._player.durationChanged.connect(self.duration_changed)
@@ -36,10 +37,24 @@ class Player(QObject):
         self.set_volume(70)
 
     def _on_media_status(self, status: QMediaPlayer.MediaStatus) -> None:
+        if (
+            status
+            in (
+                QMediaPlayer.MediaStatus.LoadedMedia,
+                QMediaPlayer.MediaStatus.BufferedMedia,
+            )
+            and self._vi_tri_cho_ms is not None
+        ):
+            vi_tri = self._vi_tri_cho_ms
+            self._vi_tri_cho_ms = None
+            self._player.setPosition(vi_tri)
+            return
+
         # Chi day la "het bai" that su. QMediaPlayer bao StoppedState cho ca
         # truong hop nguoi dung bam dung, nen khong duoc dua vao trang thai do:
         # nham cho nay se thanh tu nhay bai moi lan bam dung.
         if status == QMediaPlayer.MediaStatus.EndOfMedia:
+            self._vi_tri_cho_ms = None
             self._set_state("stopped")
             self.track_finished.emit()
 
@@ -57,6 +72,7 @@ class Player(QObject):
             self.state_changed.emit(state)
 
     def play(self, file_path: Path) -> None:
+        self._vi_tri_cho_ms = None
         self._player.setSource(QUrl.fromLocalFile(str(Path(file_path).resolve())))
         self._player.play()
 
@@ -67,10 +83,21 @@ class Player(QObject):
         self._player.play()
 
     def stop(self) -> None:
+        self._vi_tri_cho_ms = None
         self._player.stop()
 
     def seek(self, ms: int) -> None:
-        self._player.setPosition(max(0, int(ms)))
+        muc = max(0, int(ms))
+        # QMediaPlayer bo qua setPosition khi file dang nap (LoadingMedia)
+        # hoac chua co nguon. Giu lai de ap dung ngay khi media nap xong.
+        if self._player.mediaStatus() in (
+            QMediaPlayer.MediaStatus.NoMedia,
+            QMediaPlayer.MediaStatus.LoadingMedia,
+        ):
+            self._vi_tri_cho_ms = muc
+        else:
+            self._vi_tri_cho_ms = None
+        self._player.setPosition(muc)
 
     def set_volume(self, level: int) -> None:
         muc = max(0, min(100, int(level)))

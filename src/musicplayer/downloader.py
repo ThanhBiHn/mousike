@@ -1,4 +1,5 @@
 import logging
+import shutil
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
@@ -93,6 +94,8 @@ class DownloadManager(QObject):
         self._dong_ho.timeout.connect(self.dieu_phoi)
 
     def bat_dau(self) -> None:
+        # Don file tai do con sot trong music/.tmp tu phien truoc tat dot ngot.
+        shutil.rmtree(self.library.paths.music_dir / ".tmp", ignore_errors=True)
         so_don = self.queue_store.don_dang_tai_mo_coi()
         if so_don:
             log.info("Don %d ban ghi mac ket o downloading", so_don)

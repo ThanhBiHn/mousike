@@ -311,3 +311,34 @@ def test_loi_nhan_xac_nhan_neu_dich_danh_ten_bai(cua_so, library):
 def test_loi_nhan_xac_nhan_noi_ro_xoa_ca_file(cua_so, library):
     chu = cua_so.loi_xac_nhan_xoa([library.all_tracks()[0].id])
     assert "ổ đĩa" in chu.lower() or "file" in chu.lower()
+
+
+def test_khoi_tao_cua_so_hien_bai_va_vi_tri_da_khoi_phuc(qtbot, library):
+    from musicplayer.library import AppState
+
+    tracks = library.all_tracks()
+    library.save_state(AppState(current_track_id=tracks[1].id, position_ms=65000))
+    pb = Playback(
+        library, PlayerGia(), Queue(library.all_tracks(), rng=random.Random(1))
+    )
+    pb.restore_state()
+
+    w = MainWindow(library, pb)
+    qtbot.addWidget(w)
+
+    assert tracks[1].title in w.thanh_duoi.nhan_ten.text()
+    assert w.thanh_duoi.nhan_vi_tri.text() == "1:05"
+    assert w.danh_sach.model().id_dang_phat() == tracks[1].id
+
+
+def test_xoa_bai_loai_khoi_hang_doi_va_phat_thu_vien_doi(cua_so, library, qtbot):
+    bai = library.all_tracks()[0]
+    with qtbot.waitSignal(cua_so.thu_vien_doi, timeout=1000):
+        cua_so.xoa_bai([bai.id])
+    assert all(t.id != bai.id for t in cua_so.playback.queue.tracks)
+
+
+def test_don_thu_vien_co_thay_doi_thi_phat_thu_vien_doi(cua_so, library, qtbot):
+    # Xoa file cua bai dau tien de Don thu vien xoa ban ghi mo coi
+    with qtbot.waitSignal(cua_so.thu_vien_doi, timeout=1000):
+        cua_so.trang_cai_dat.nut_don.click()

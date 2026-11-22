@@ -88,6 +88,10 @@ class Library:
         self.paths = paths
         self._conn = sqlite3.connect(paths.db_path)
         self._conn.row_factory = sqlite3.Row
+        # Hai ket noi (Library va QueueStore) cung mo mot file SQLite: WAL +
+        # busy_timeout giam nguy co 'database is locked'.
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        self._conn.execute("PRAGMA journal_mode = WAL")
         self._conn.executescript(SCHEMA)
         self._di_tru()
         self._conn.commit()
@@ -173,7 +177,7 @@ class Library:
 
     def remove(self, track_id: int, delete_file: bool) -> None:
         row = self._conn.execute(
-            "SELECT file_path FROM tracks WHERE id = ?", (track_id,)
+            "SELECT file_path, cover_path FROM tracks WHERE id = ?", (track_id,)
         ).fetchone()
         if row is None:
             return
@@ -189,6 +193,14 @@ class Library:
                 pass
         self._conn.execute("DELETE FROM tracks WHERE id = ?", (track_id,))
         self._conn.commit()
+        if delete_file and row["cover_path"]:
+            # Chi xoa anh bia neu khong con bai nao khac dung chung file do.
+            con_dung = self._conn.execute(
+                "SELECT 1 FROM tracks WHERE cover_path = ? LIMIT 1",
+                (row["cover_path"],),
+            ).fetchone()
+            if con_dung is None:
+                (self.paths.covers_dir / row["cover_path"]).unlink(missing_ok=True)
 
     def track_by_id(self, track_id: int | None) -> Track | None:
         if track_id is None:

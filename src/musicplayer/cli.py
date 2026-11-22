@@ -230,6 +230,7 @@ def command_don(library: Library) -> int:
 def command_gui(library: Library, config: dict) -> int:
     import random
 
+    from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
     from musicplayer.config import lay_token
@@ -269,6 +270,15 @@ def command_gui(library: Library, config: dict) -> int:
     cua_so.dat_download_manager(tai_ve)
     tai_ve.bat_dau()
 
+    # Luu vi tri nghe dinh ky khi dang phat de tranh mat tien trinh neu tat may
+    # dot ngot (tuong tu command_play). Chi ghi luc dang phat de khong ghi de
+    # vi tri khoi phuc thanh 0 khi app vua mo va chua bam phat.
+    dong_ho_luu = QTimer()
+    dong_ho_luu.timeout.connect(
+        lambda: playback.save_state() if playback.player.state == "playing" else None
+    )
+    dong_ho_luu.start(playback.save_interval_sec * 1000)
+
     # Kiem ban yt-dlp moi o luong nen. Ban tai ve chi dung tu lan mo app sau:
     # yt-dlp da nap vao bo nho roi, doi nua chung la cach chac chan nhat de
     # hong kho hieu.
@@ -295,6 +305,7 @@ def command_gui(library: Library, config: dict) -> int:
     khay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
     playback.track_changed.connect(khay.cap_nhat_bai)
     playback.state_changed.connect(khay.cap_nhat_trang_thai)
+    khay.cap_nhat_bai(playback.queue.current)
     khay.show()
 
     def xep_tu_url(url: str) -> None:
@@ -323,9 +334,11 @@ def command_gui(library: Library, config: dict) -> int:
         cau_noi = CauNoi()
         cau_noi.yeu_cau_them.connect(xep_tu_url)
         # Server khong duoc cham database: no chi doc ban chup nay, con ban chup
-        # duoc cap nhat tu luong chinh moi khi thu vien doi.
+        # duoc cap nhat tu luong chinh moi khi thu vien doi (tai xong, xoa, don).
         da_co = TapVideoDaCo(library.tat_ca_video_id())
-        tai_ve.tai_xong.connect(lambda _: da_co.cap_nhat(library.tat_ca_video_id()))
+        cap_nhat_da_co = lambda *_: da_co.cap_nhat(library.tat_ca_video_id())
+        tai_ve.tai_xong.connect(cap_nhat_da_co)
+        cua_so.thu_vien_doi.connect(cap_nhat_da_co)
         may_chu = LocalServer(token, cau_noi, da_co=da_co)
         if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
             khay.showMessage(
@@ -391,8 +404,16 @@ def command_gui(library: Library, config: dict) -> int:
             "Phim media tat trong cau hinh"
         )
 
-    def thoat():
+    da_don = False
+
+    def don_dep():
+        nonlocal da_don
+        if da_don:
+            return
+        da_don = True
+        dong_ho_luu.stop()
         playback.save_state()
+        cua_so.trang_tim.dung()
         tai_ve.dung()
         kho_hang_doi.dong()
         if may_chu is not None:
@@ -402,6 +423,9 @@ def command_gui(library: Library, config: dict) -> int:
         if phim is not None:
             phim.dung()
         khay.hide()
+
+    def thoat():
+        don_dep()
         app.quit()
 
     khay.yeu_cau_thoat.connect(thoat)
@@ -410,15 +434,7 @@ def command_gui(library: Library, config: dict) -> int:
 
     cua_so.show()
     ma = app.exec()
-    playback.save_state()
-    tai_ve.dung()
-    kho_hang_doi.dong()
-    if may_chu is not None:
-        may_chu.dung()
-    if theo_doi is not None:
-        theo_doi.dung()
-    if phim is not None:
-        phim.dung()
+    don_dep()
     return ma
 
 

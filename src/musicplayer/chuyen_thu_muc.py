@@ -111,6 +111,10 @@ def chuyen(nguon: Path, dich: Path, bao_tien_trinh=None) -> KetQuaChuyen:
                 f"cần {can_so} / {can_byte}"
             )
 
+        # kiem_truoc cho phep dich la thu muc rong da ton tai, nhung tren
+        # Windows Path.rename nem FileExistsError neu dich da co san.
+        if dich.exists():
+            dich.rmdir()
         tam.rename(dich)
         shutil.rmtree(nguon)
     except OSError as exc:

@@ -205,6 +205,15 @@ class YouTubeSource:
             )
         return results
 
+    @staticmethod
+    def _don_staging(staging: Path, tmp_goc: Path) -> None:
+        shutil.rmtree(staging, ignore_errors=True)
+        # Chi xoa .tmp cha khi rong, khong dong vao thu muc cua worker song song khac.
+        try:
+            tmp_goc.rmdir()
+        except OSError:
+            pass
+
     def _try_download(
         self,
         video_id: str,
@@ -213,7 +222,11 @@ class YouTubeSource:
         covers_dir: Path,
         progress_hooks: list | None = None,
     ) -> DownloadResult:
-        staging = music_dir / ".tmp"
+        tmp_goc = music_dir / ".tmp"
+        # Moi video mot thu muc tam rieng: DownloadManager chay 2 worker song song,
+        # dung chung .tmp se khien worker xong truoc xoa mat file dang tai cua worker kia.
+        staging = tmp_goc / video_id
+        shutil.rmtree(staging, ignore_errors=True)
         staging.mkdir(parents=True, exist_ok=True)
         outtmpl = staging / "%(id)s.%(ext)s"
         opts = build_ydl_opts(
@@ -231,12 +244,12 @@ class YouTubeSource:
                     f"https://www.youtube.com/watch?v={video_id}", download=True
                 )
         except Exception as exc:
-            shutil.rmtree(staging, ignore_errors=True)
+            self._don_staging(staging, tmp_goc)
             raise DownloadFailed(video_id, classify_error(str(exc)), str(exc)) from exc
 
         audio = next(staging.glob(f"{video_id}.m4a"), None)
         if audio is None:
-            shutil.rmtree(staging, ignore_errors=True)
+            self._don_staging(staging, tmp_goc)
             raise DownloadFailed(video_id, "no_output_file", "khong tao ra file m4a")
 
         artist, title = normalize_title(info.get("title", ""), info.get("uploader", ""))
@@ -252,7 +265,7 @@ class YouTubeSource:
                 covers_dir.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(thumb), cover)
                 break
-        shutil.rmtree(staging, ignore_errors=True)
+        self._don_staging(staging, tmp_goc)
 
         return DownloadResult(
             video_id=video_id,

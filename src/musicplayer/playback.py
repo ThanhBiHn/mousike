@@ -45,7 +45,10 @@ class Playback(QObject):
         self.save_interval_sec = save_interval_sec
         self._volume = 70
         self._da_ghi_nghe: set[int] = set()
+        self._id_khoi_phuc: int | None = None
+        self._vi_tri_khoi_phuc_ms: int = 0
         player.track_finished.connect(self._on_track_finished)
+        player.position_changed.connect(self._on_vi_tri_doi)
         player.position_changed.connect(self.position_changed)
         player.duration_changed.connect(self.duration_changed)
         player.state_changed.connect(self.state_changed)
@@ -54,20 +57,56 @@ class Playback(QObject):
     def volume(self) -> int:
         return self._volume
 
+    @property
+    def vi_tri_khoi_phuc_ms(self) -> int:
+        """Vi tri dang cho khoi phuc cua bai hien tai (neu chua bam phat)."""
+        track = self.queue.current
+        if track is not None and track.id == self._id_khoi_phuc:
+            return self._vi_tri_khoi_phuc_ms
+        return 0
+
     def _duong_dan(self, track) -> Path:
         return (self.library.paths.music_dir / track.file_path).resolve()
 
-    def _phat_bai(self, track) -> None:
+    def _ghi_da_nghe_neu_du(self, track, vi_tri_ms: int) -> None:
+        if (
+            track is not None
+            and track.id not in self._da_ghi_nghe
+            and vi_tri_ms >= NGUONG_DA_NGHE_MS
+        ):
+            self.library.mark_played(track.id)
+            self._da_ghi_nghe.add(track.id)
+
+    def _on_vi_tri_doi(self, ms: int) -> None:
+        # Ghi nhan nghe gan day ngay trong luc phat, khong phu thuoc vao viec
+        # nguoi dung co dong cua so hay thu nho ve khay hay khong.
+        if self.player.state == "playing":
+            self._ghi_da_nghe_neu_du(self.queue.current, int(ms))
+
+    def _phat_bai(self, track, giu_khoi_phuc: bool = False) -> None:
         """Mot cho duy nhat phat nhac va bao doi bai.
 
         Gom lai day de khong co duong nao doi bai ma quen phat track_changed,
         giao dien se hien sai bai.
         """
         if track is None:
+            self._id_khoi_phuc = None
+            self._vi_tri_khoi_phuc_ms = 0
             self.player.stop()
             self.track_changed.emit(None)
             return
+
+        vi_tri = (
+            self._vi_tri_khoi_phuc_ms
+            if giu_khoi_phuc and self._id_khoi_phuc == track.id
+            else 0
+        )
+        self._id_khoi_phuc = None
+        self._vi_tri_khoi_phuc_ms = 0
+
         self.player.play(self._duong_dan(track))
+        if vi_tri > 0:
+            self.player.seek(vi_tri)
         self.track_changed.emit(track)
 
     def _on_track_finished(self) -> None:
@@ -77,12 +116,13 @@ class Playback(QObject):
         track = self.queue.current
         if track is None:
             return
-        self._phat_bai(track)
+        self._phat_bai(track, giu_khoi_phuc=True)
 
     def play_index(self, index: int) -> None:
-        if self.queue.jump_to(index) is None:
+        track = self.queue.jump_to(index)
+        if track is None:
             return
-        self.play_current()
+        self._phat_bai(track)
 
     def play_tracks(self, tracks: list, index: int = 0) -> None:
         """Thay ca hang doi bang danh sach dua vao roi phat bai thu index.
@@ -114,6 +154,8 @@ class Playback(QObject):
         self._phat_bai(truoc)
 
     def seek(self, ms: int) -> None:
+        self._id_khoi_phuc = None
+        self._vi_tri_khoi_phuc_ms = 0
         self.player.seek(ms)
 
     def set_volume(self, level: int) -> None:
@@ -128,18 +170,23 @@ class Playback(QObject):
 
     def save_state(self) -> None:
         track = self.queue.current
+        self._ghi_da_nghe_neu_du(track, self.player.position_ms)
+
+        # Mo app roi dong ngay truoc khi bam phat thi player.position_ms la 0
+        # (chua nap file). Giu lai vi tri khoi phuc de khong ghi de thanh 0.
+        vi_tri = self.player.position_ms
         if (
             track is not None
-            and track.id not in self._da_ghi_nghe
-            and self.player.position_ms >= NGUONG_DA_NGHE_MS
+            and self._id_khoi_phuc == track.id
+            and self.player.state == "stopped"
+            and vi_tri == 0
         ):
-            self.library.mark_played(track.id)
-            self._da_ghi_nghe.add(track.id)
+            vi_tri = self._vi_tri_khoi_phuc_ms
 
         self.library.save_state(
             AppState(
                 current_track_id=track.id if track else None,
-                position_ms=self.player.position_ms,
+                position_ms=vi_tri,
                 volume=self._volume,
                 repeat_mode=str(self.queue.repeat),
                 shuffle=self.queue.shuffle,
@@ -162,5 +209,9 @@ class Playback(QObject):
             if t.id == track.id:
                 self.queue.jump_to(i)
                 break
-        # Khoi phuc o trang thai tam dung, khong tu phat.
-        self.player.seek(state.position_ms)
+        # Khoi phuc o trang thai tam dung, khong tu phat. Luu vi tri de ap
+        # dung dung luc bam phat lan dau (QMediaPlayer chua co source luc nay).
+        vi_tri = max(0, int(state.position_ms))
+        self._id_khoi_phuc = track.id
+        self._vi_tri_khoi_phuc_ms = vi_tri
+        self.player.seek(vi_tri)

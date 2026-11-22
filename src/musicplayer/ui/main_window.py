@@ -41,6 +41,9 @@ class MainWindow(QMainWindow):
     # Bam X la thoat han. Cua so khong tu goi app.quit() - cli noi tin hieu
     # nay vao cho don dep chung, cung cho ma muc Thoat cua khay di qua.
     yeu_cau_thoat = Signal()
+    # Phat ra khi thu vien thay doi (xoa bai, don thu vien, doi thu muc) de
+    # cap nhat TapVideoDaCo cho LocalServer/extension.
+    thu_vien_doi = Signal()
 
     def __init__(self, library: Library, playback: Playback, parent=None):
         super().__init__(parent)
@@ -104,7 +107,8 @@ class MainWindow(QMainWindow):
             dang_phat=lambda: self.playback.player.state == "playing",
             dang_tai=self._con_bai_dang_tai,
         )
-        self.trang_cai_dat.da_doi_thu_muc.connect(self.nap_lai_danh_sach)
+        self.trang_cai_dat.da_doi_thu_muc.connect(self._on_thu_vien_doi_ngoai)
+        self.trang_cai_dat.da_don_thu_vien.connect(self._on_thu_vien_doi_ngoai)
 
         self.chong = QStackedWidget()
         self.chong.addWidget(self.chong_danh_sach)
@@ -148,6 +152,7 @@ class MainWindow(QMainWindow):
 
         self.thanh_duoi.dat_am_luong(self.playback.volume)
         self._cap_nhat_che_do()
+        self._dong_bo_bai_khoi_phuc()
         self.nap_lai_danh_sach()
 
     def _noi_thanh_duoi(self) -> None:
@@ -175,6 +180,27 @@ class MainWindow(QMainWindow):
             shuffle=self.playback.queue.shuffle,
             repeat=str(self.playback.queue.repeat),
         )
+
+    def _dong_bo_bai_khoi_phuc(self) -> None:
+        """Hien bai dang nghe va vi tri da khoi phuc len PlayerBar luc mo cua so.
+
+        restore_state() chay truoc khi MainWindow duoc dung nen cua so khong
+        nhan duoc track_changed luc khoi dong.
+        """
+        dang = self.playback.queue.current
+        if dang is None:
+            return
+        self.thanh_duoi.dat_bai(dang)
+        if dang.duration_sec > 0:
+            self.thanh_duoi.dat_thoi_luong(dang.duration_sec * 1000)
+        vi_tri = self.playback.vi_tri_khoi_phuc_ms
+        if vi_tri > 0:
+            self.thanh_duoi.dat_vi_tri(vi_tri)
+
+    def _on_thu_vien_doi_ngoai(self) -> None:
+        self.nap_lai_danh_sach()
+        self.trang_tim.lam_moi_da_co()
+        self.thu_vien_doi.emit()
 
     def _on_yeu_cau_phat(self, dong: int) -> None:
         """Danh sach dang hien tro thanh hang doi.
@@ -251,8 +277,10 @@ class MainWindow(QMainWindow):
         """Xoa that, khong hoi lai. Hop xac nhan nam o _on_yeu_cau_xoa."""
         if not ids:
             return
+        id_tap = set(ids)
         dang_phat = self.playback.queue.current
-        if dang_phat is not None and dang_phat.id in ids:
+        xoa_dang_phat = dang_phat is not None and dang_phat.id in id_tap
+        if xoa_dang_phat:
             # Windows khoa file dang mo: unlink that bai IM LANG, ban ghi bien
             # mat ma file van nam do, va nut Don se nhap lai chinh bai do.
             self.playback.player.stop()
@@ -260,7 +288,13 @@ class MainWindow(QMainWindow):
         for track_id in ids:
             self.library.remove(track_id, delete_file=True)
 
+        self.playback.queue.xoa_theo_ids(id_tap)
+        if xoa_dang_phat:
+            self.thanh_duoi.dat_bai(self.playback.queue.current)
+
         self.nap_lai_danh_sach()
+        self.trang_tim.lam_moi_da_co()
+        self.thu_vien_doi.emit()
 
     def _con_bai_dang_tai(self) -> bool:
         manager = getattr(self, "download_manager", None)

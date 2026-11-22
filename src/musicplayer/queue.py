@@ -130,6 +130,44 @@ class Queue:
             return self.current
         return self.current
 
+    def xoa_theo_ids(self, ids: set[int]) -> bool:
+        """Loai cac bai da bi xoa khoi hang doi. Tra True neu bai dang phat bi xoa.
+
+        Giu nguyen thu tu hien tai (ke ca hoan vi ngau nhien) va giu dung bai
+        dang phat neu no khong nam trong danh sach bi xoa.
+        """
+        if not ids or not self._tracks:
+            return False
+
+        dang_nghe = self.current
+        bi_xoa_hien_tai = dang_nghe is not None and dang_nghe.id in ids
+
+        cu_sang_moi: dict[int, int] = {}
+        tracks_moi: list[Track] = []
+        for idx_cu, track in enumerate(self._tracks):
+            if track.id not in ids:
+                cu_sang_moi[idx_cu] = len(tracks_moi)
+                tracks_moi.append(track)
+
+        if len(tracks_moi) == len(self._tracks):
+            return False
+
+        order_moi = [cu_sang_moi[i] for i in self._order if i in cu_sang_moi]
+        pos_cu = self._pos
+        self._tracks = tracks_moi
+        self._order = order_moi
+
+        if not self._tracks:
+            self._pos = -1
+        elif dang_nghe is not None and not bi_xoa_hien_tai:
+            vi_tri_moi = next(
+                i for i, t in enumerate(self._tracks) if t.id == dang_nghe.id
+            )
+            self._pos = self._order.index(vi_tri_moi)
+        else:
+            self._pos = min(max(0, pos_cu), len(self._order) - 1)
+        return bi_xoa_hien_tai
+
     def advance_on_finish(self) -> Track | None:
         """Bai hat tu phat het."""
         if not self._tracks:

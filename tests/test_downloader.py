@@ -242,3 +242,14 @@ def test_them_nhieu_phat_tin_hieu_mot_lan(bo):
 def test_them_nhieu_danh_sach_rong(bo):
     m = tao_manager(bo, SourceGia())
     assert m.them_nhieu([]) == (0, 0)
+
+
+def test_bat_dau_don_thu_muc_tmp_mo_coi(bo):
+    file_rac = bo.paths.music_dir / ".tmp" / "vidCu" / "vidCu.part"
+    file_rac.parent.mkdir(parents=True)
+    file_rac.write_bytes(b"rac")
+
+    m = tao_manager(bo, SourceGia())
+    m.bat_dau()
+
+    assert not (bo.paths.music_dir / ".tmp").exists()

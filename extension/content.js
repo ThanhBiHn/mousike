@@ -70,7 +70,7 @@ function taoNut() {
   nut.textContent = "Thêm vào thư viện";
   nut.style.cssText =
     "margin-left:8px;padding:8px 14px;border:none;border-radius:18px;" +
-    "background:#1db954;color:#121212;font-weight:600;cursor:pointer;";
+    "background:#f5a524;color:#2a1a00;font-weight:600;cursor:pointer;";
 
   nut.addEventListener("click", async () => {
     const cu = nut.textContent;
@@ -121,11 +121,23 @@ function chen() {
   const neo = timNeo();
   if (!neo) return;
   neo.appendChild(taoNut());
-  console.debug("[MusicPlayer] da chen nut vao", neo.id || neo.tagName);
+  console.debug("[Mousike] da chen nut vao", neo.id || neo.tagName);
+}
+
+// Gom cac dot bien DOM cua YouTube (cuon binh luan, thanh tien trinh...) de
+// khong goi chen() hang tram lan moi giay.
+let henGioChen = null;
+function henChen() {
+  if (henGioChen !== null) return;
+  henGioChen = setTimeout(() => {
+    henGioChen = null;
+    chen();
+  }, 150);
 }
 
 chen();
-new MutationObserver(chen).observe(document.body, {
+document.addEventListener("yt-navigate-finish", chen);
+new MutationObserver(henChen).observe(document.body, {
   childList: true,
   subtree: true
 });

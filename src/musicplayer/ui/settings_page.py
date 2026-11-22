@@ -54,6 +54,7 @@ def dung_luong_thu_muc(thu_muc: Path) -> tuple[int, int]:
 
 class SettingsPage(QWidget):
     da_doi_thu_muc = Signal()
+    da_don_thu_vien = Signal()
 
     def __init__(self, library: Library, parent=None):
         super().__init__(parent)
@@ -281,13 +282,16 @@ class SettingsPage(QWidget):
     def _on_don(self) -> None:
         ket_qua = self.library.cleanup_orphans()
         phan = []
+        so_nhap = 0
         if ket_qua.ban_ghi_da_xoa:
             phan.append(f"xoá {len(ket_qua.ban_ghi_da_xoa)} bản ghi mất file")
         if ket_qua.file_mo_coi:
-            so = self.library.nhap_lai_file_mo_coi(ket_qua.file_mo_coi)
-            phan.append(f"nhập lại {so} file lạ")
+            so_nhap = self.library.nhap_lai_file_mo_coi(ket_qua.file_mo_coi)
+            phan.append(f"nhập lại {so_nhap} file lạ")
         self._bao(("Đã " + ", ".join(phan) + ".") if phan else "Không có gì để dọn.")
         self.nap_lai_dung_luong()
+        if ket_qua.ban_ghi_da_xoa or so_nhap:
+            self.da_don_thu_vien.emit()
 
     def nap_lai_dung_luong(self) -> None:
         so, tong = dung_luong_thu_muc(self.library.paths.music_dir)

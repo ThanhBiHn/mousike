@@ -194,3 +194,34 @@ def test_thay_bang_danh_sach_rong_khong_no():
 def test_thay_danh_sach_voi_chi_so_ngoai_khoang_thi_ve_bai_dau():
     q = Queue(make_tracks(3))
     assert q.dat_tracks(make_tracks(2), 99).title == "Bai 0"
+
+
+def test_xoa_theo_ids_giu_bai_dang_phat_trong_che_do_ngau_nhien():
+    q = Queue(make_tracks(5), rng=random.Random(42))
+    q.set_shuffle(True)
+    dang_nghe = q.current
+    bai_khac = [t.id for t in q.tracks if t.id != dang_nghe.id][:2]
+
+    xoa_hien_tai = q.xoa_theo_ids(set(bai_khac))
+
+    assert xoa_hien_tai is False
+    assert q.current.id == dang_nghe.id
+    assert len(q.tracks) == 3
+    assert all(t.id not in bai_khac for t in q.tracks)
+
+
+def test_xoa_theo_ids_bai_dang_phat_tra_True():
+    q = Queue(make_tracks(3))
+    q.jump_to(1)
+    assert q.xoa_theo_ids({1}) is True
+    assert len(q.tracks) == 2
+    assert q.current is not None
+    assert q.current.id != 1
+
+
+def test_xoa_theo_ids_het_bai_thi_hang_doi_rong():
+    q = Queue(make_tracks(2))
+    assert q.xoa_theo_ids({0, 1}) is True
+    assert q.tracks == []
+    assert q.current is None
+    assert q.current_index == -1

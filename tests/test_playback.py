@@ -121,3 +121,54 @@ def test_khoi_phuc_khi_bai_da_bi_xoa_thi_khong_no(playback, library):
     library.save_state(AppState(current_track_id=9999, position_ms=5000))
     playback.restore_state()
     assert playback.player.state != "playing"
+
+
+def test_bam_phat_sau_khoi_phuc_tua_dung_vi_tri_da_luu(playback, library):
+    """restore_state() chay luc QMediaPlayer chua nap nguon; khi bam phat lan
+    dau thi Playback phai ap lai vi tri da khoi phuc."""
+    tracks = library.all_tracks()
+    library.save_state(AppState(current_track_id=tracks[1].id, position_ms=42000))
+    playback.restore_state()
+    assert playback.vi_tri_khoi_phuc_ms == 42000
+
+    playback.toggle_pause()
+
+    assert playback.player.state == "playing"
+    assert playback.player.position_ms == 42000
+    assert playback.vi_tri_khoi_phuc_ms == 0
+
+
+def test_mo_roi_dong_ngay_khong_ghi_de_vi_tri_khoi_phuc_thanh_0(playback, library):
+    """Voi QMediaPlayer that, truoc khi bam phat thi player.position_ms la 0.
+    Dong app ngay khong duoc ghi de vi tri da luu thanh 0."""
+    tracks = library.all_tracks()
+    library.save_state(AppState(current_track_id=tracks[1].id, position_ms=42000))
+    playback.restore_state()
+    playback.player.position_ms = 0  # mo phong QMediaPlayer chua nap nguon
+
+    playback.save_state()
+
+    assert library.load_state().position_ms == 42000
+
+
+def test_chuyen_bai_khac_thi_khong_ap_dung_vi_tri_khoi_phuc(playback, library):
+    tracks = library.all_tracks()
+    library.save_state(AppState(current_track_id=tracks[1].id, position_ms=42000))
+    playback.restore_state()
+
+    playback.play_index(2)
+
+    assert playback.queue.current.id == tracks[2].id
+    assert playback.player.position_ms == 0
+
+
+def test_ghi_nghe_gan_day_tu_dong_khi_dang_phat_qua_10_giay(playback, library):
+    """Trong GUI khong can cho nguoi dung dong app moi ghi vao Nghe gan day."""
+    playback.play_current()
+    bai = playback.queue.current
+
+    playback.player.position_changed.emit(5000)
+    assert library.track_by_id(bai.id).last_played_at is None
+
+    playback.player.position_changed.emit(11000)
+    assert library.track_by_id(bai.id).last_played_at is not None
