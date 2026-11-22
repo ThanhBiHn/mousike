@@ -230,22 +230,14 @@ def command_don(library: Library) -> int:
 def command_gui(library: Library, config: dict) -> int:
     import random
 
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QObject, QTimer, Signal
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
-    from musicplayer.config import lay_token
-    from musicplayer.downloader import DownloadManager
-    from musicplayer.local_server import CauNoi, LocalServer, TapVideoDaCo
     from musicplayer.logging_setup import cai_dat_log
     from musicplayer.playback import Playback
     from musicplayer.player import Player
     from musicplayer.queue import Queue
-    from musicplayer.queue_store import QueueStore
-    from musicplayer.ui.clipboard_watcher import ClipboardWatcher
-    from musicplayer.ui.hotkeys import MediaHotkeys
     from musicplayer.ui.main_window import MainWindow
-    from musicplayer.ui.search_page import _tao_source_that
-    from musicplayer.ui.tray import TrayIcon
 
     cai_dat_log(library.paths)
 
@@ -263,13 +255,6 @@ def command_gui(library: Library, config: dict) -> int:
     cua_so.dat_config(config, library.paths)
     cua_so.khoi_phuc_hinh_hoc_da_luu()
 
-    kho_hang_doi = QueueStore(library.paths)
-    tai_ve = DownloadManager(
-        library, kho_hang_doi, lambda: _tao_source_that(library)
-    )
-    cua_so.dat_download_manager(tai_ve)
-    tai_ve.bat_dau()
-
     # Luu vi tri nghe dinh ky khi dang phat de tranh mat tien trinh neu tat may
     # dot ngot (tuong tu command_play). Chi ghi luc dang phat de khong ghi de
     # vi tri khoi phuc thanh 0 khi app vua mo va chua bam phat.
@@ -279,161 +264,15 @@ def command_gui(library: Library, config: dict) -> int:
     )
     dong_ho_luu.start(playback.save_interval_sec * 1000)
 
-    # Kiem ban yt-dlp moi o luong nen. Ban tai ve chi dung tu lan mo app sau:
-    # yt-dlp da nap vao bo nho roi, doi nua chung la cach chac chan nhat de
-    # hong kho hieu.
-    def kiem_ytdlp():
-        from musicplayer.ytdlp_update import kiem_va_cap_nhat
-
-        moi = kiem_va_cap_nhat(library.paths)
-        if moi:
-            logging.getLogger("musicplayer").info(
-                "Da tai yt-dlp %s, se dung tu lan mo sau", moi
-            )
-
-    # threading.Thread chu khong phai QThread: cong viec nay chi cham file va
-    # mang, khong cham Qt hay SQLite. Gan de len QThread.run la mot cach hack
-    # khong dang tin vi run() la ham ao ben C++.
-    threading.Thread(target=kiem_ytdlp, daemon=True, name="ytdlp-update").start()
-
-    from musicplayer.ui.mini_overlay import MiniOverlay
-
-    khay = TrayIcon()
-    khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
-    khay.yeu_cau_bai_sau.connect(playback.next)
-    khay.yeu_cau_bai_truoc.connect(playback.previous)
-    khay.yeu_cau_hien_cua_so.connect(cua_so.show)
-    khay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
-    khay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
-    playback.track_changed.connect(khay.cap_nhat_bai)
-    playback.state_changed.connect(khay.cap_nhat_trang_thai)
-    khay.cap_nhat_bai(playback.queue.current)
-    khay.show()
-
-    overlay = MiniOverlay(cua_so.cache)
-    overlay.yeu_cau_phat_dung.connect(playback.toggle_pause)
-    overlay.yeu_cau_bai_sau.connect(playback.next)
-    overlay.yeu_cau_bai_truoc.connect(playback.previous)
-    overlay.yeu_cau_am_luong.connect(playback.set_volume)
-    overlay.yeu_cau_am_luong.connect(cua_so.thanh_duoi.dat_am_luong)
-    cua_so.thanh_duoi.yeu_cau_am_luong.connect(overlay.dat_am_luong)
-    overlay.yeu_cau_hien_cua_so.connect(cua_so.show)
-    overlay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
-    overlay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
-    playback.track_changed.connect(overlay.dat_bai)
-    playback.state_changed.connect(overlay.dat_trang_thai)
-    playback.position_changed.connect(overlay.dat_vi_tri)
-    playback.duration_changed.connect(overlay.dat_thoi_luong)
-    overlay.dat_bai(playback.queue.current)
-    overlay.dat_trang_thai(playback.player.state)
-    overlay.dat_am_luong(playback.volume)
-    if playback.vi_tri_khoi_phuc_ms > 0:
-        overlay.dat_vi_tri(playback.vi_tri_khoi_phuc_ms)
-
-    def hien_overlay_khi_thu_gon() -> None:
-        if load_config(library.paths).get("mini_overlay_enabled", True):
-            overlay.dat_am_luong(playback.volume)
-            overlay.hien_muot()
-
-    cua_so.da_thu_gon.connect(hien_overlay_khi_thu_gon)
-    cua_so.da_hien_lai.connect(overlay.an_muot)
-
-    def xep_tu_url(url: str) -> None:
-        from musicplayer.url_parse import video_id_tu_url
-
-        video_id = video_id_tu_url(url)
-        if video_id is not None:
-            tai_ve.them(video_id, video_id)
-
-    token = lay_token(library.paths)
-
-    def sao_chep_token():
-        app.clipboard().setText(token)
-        if QSystemTrayIcon.supportsMessages():
-            khay.showMessage(
-                "Mousike",
-                "Đã sao chép token. Dán vào trang tuỳ chọn của extension.",
-                khay.icon(),
-                4000,
-            )
-
-    khay.yeu_cau_sao_chep_token.connect(sao_chep_token)
-
+    # Cac dich vu chay nen duoc khoi tao sau khi cua so da hien len man hinh,
+    # tranh block luong giao dien o nhung giay dau mo app.
+    kho_hang_doi = None
+    tai_ve = None
+    khay = None
+    overlay = None
     may_chu = None
-    if config.get("local_server_enabled", True):
-        cau_noi = CauNoi()
-        cau_noi.yeu_cau_them.connect(xep_tu_url)
-        # Server khong duoc cham database: no chi doc ban chup nay, con ban chup
-        # duoc cap nhat tu luong chinh moi khi thu vien doi (tai xong, xoa, don).
-        da_co = TapVideoDaCo(library.tat_ca_video_id())
-        cap_nhat_da_co = lambda *_: da_co.cap_nhat(library.tat_ca_video_id())
-        tai_ve.tai_xong.connect(cap_nhat_da_co)
-        cua_so.thu_vien_doi.connect(cap_nhat_da_co)
-        may_chu = LocalServer(token, cau_noi, da_co=da_co)
-        if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
-            khay.showMessage(
-                "Mousike",
-                "Cổng 47823 đang bận, extension sẽ không kết nối được.",
-                khay.icon(),
-                4000,
-            )
-
     theo_doi = None
-    if config.get("clipboard_watch_enabled", True):
-        theo_doi = ClipboardWatcher(app.clipboard())
-
-        def hoi_tai(video_id: str, url: str) -> None:
-            if QSystemTrayIcon.supportsMessages():
-                khay.showMessage(
-                    "Thêm vào thư viện?",
-                    "Bấm vào đây để tải bài vừa copy.",
-                    khay.icon(),
-                    ClipboardWatcher.HET_HAN_GIAY * 1000,
-                )
-
-        def khi_bam_thong_bao() -> None:
-            video_id = theo_doi.xac_nhan()
-            if video_id is not None:
-                tai_ve.them(video_id, video_id)
-
-        theo_doi.yeu_cau_hoi.connect(hoi_tai)
-        khay.messageClicked.connect(khi_bam_thong_bao)
-        theo_doi.bat_dau()
-
-    def bao_thu_gon():
-        if QSystemTrayIcon.supportsMessages():
-            khay.showMessage(
-                "Mousike",
-                "App vẫn đang chạy dưới khay hệ thống.",
-                khay.icon(),
-                4000,
-            )
-
-    cua_so.can_bao_thu_gon.connect(bao_thu_gon)
-
     phim = None
-    if config.get("global_media_keys", True):
-        phim = MediaHotkeys()
-        da_dang_ky = phim.bat_dau()
-        # Ghi nhat ky: mot app khac chiem phim tu truoc thi RegisterHotKey that
-        # bai IM LANG, va nguoi dung chi thay "bam phim media khong an gi" ma
-        # khong co manh moi nao de lan ra.
-        thieu = [t for t in ("phat_dung", "bai_truoc", "bai_sau") if t not in da_dang_ky]
-        logging.getLogger("musicplayer.hotkeys").info(
-            "Phim media dang ky duoc: %s%s",
-            ", ".join(da_dang_ky) or "khong phim nao",
-            f" | app khac dang chiem: {', '.join(thieu)}" if thieu else "",
-        )
-        if da_dang_ky:
-            app.installNativeEventFilter(phim)
-            phim.phat_dung.connect(playback.toggle_pause)
-            phim.bai_sau.connect(playback.next)
-            phim.bai_truoc.connect(playback.previous)
-    else:
-        logging.getLogger("musicplayer.hotkeys").info(
-            "Phim media tat trong cau hinh"
-        )
-
     da_don = False
 
     def don_dep():
@@ -444,26 +283,233 @@ def command_gui(library: Library, config: dict) -> int:
         dong_ho_luu.stop()
         playback.save_state()
         cua_so.trang_tim.dung()
-        tai_ve.dung()
-        kho_hang_doi.dong()
+        if tai_ve is not None:
+            tai_ve.dung()
+        if kho_hang_doi is not None:
+            kho_hang_doi.dong()
         if may_chu is not None:
             may_chu.dung()
         if theo_doi is not None:
             theo_doi.dung()
         if phim is not None:
             phim.dung()
-        overlay.close()
-        khay.hide()
+        if overlay is not None:
+            overlay.close()
+        if khay is not None:
+            khay.hide()
 
     def thoat():
         don_dep()
         app.quit()
 
-    khay.yeu_cau_thoat.connect(thoat)
     # Bam X tren cua so cung di qua dung cho don dep nay, khong co duong rieng.
     cua_so.yeu_cau_thoat.connect(thoat)
 
+    # Hien cua so NGAY truoc khi nap cac dich vu nen (LocalServer, Tray,
+    # ClipboardWatcher, Hotkeys, DownloadManager, MiniOverlay).
     cua_so.show()
+
+    def khoi_dong_dich_vu_nen():
+        nonlocal kho_hang_doi, tai_ve, khay, overlay, may_chu, theo_doi, phim
+        if da_don:
+            return
+
+        from musicplayer.config import lay_token
+        from musicplayer.downloader import DownloadManager
+        from musicplayer.local_server import CauNoi, LocalServer, TapVideoDaCo
+        from musicplayer.queue_store import QueueStore
+        from musicplayer.ui.clipboard_watcher import ClipboardWatcher
+        from musicplayer.ui.hotkeys import MediaHotkeys
+        from musicplayer.ui.mini_overlay import MiniOverlay
+        from musicplayer.ui.search_page import _tao_source_that
+        from musicplayer.ui.tray import TrayIcon
+
+        kho_hang_doi = QueueStore(library.paths)
+        tai_ve = DownloadManager(
+            library, kho_hang_doi, lambda: _tao_source_that(library)
+        )
+        cua_so.dat_download_manager(tai_ve)
+        tai_ve.bat_dau()
+
+        # Kiem ban yt-dlp moi o luong nen. Ban tai ve chi dung tu lan mo app sau:
+        # yt-dlp da nap vao bo nho roi, doi nua chung la cach chac chan nhat de
+        # hong kho hieu.
+        def kiem_ytdlp():
+            from musicplayer.ytdlp_update import kiem_va_cap_nhat
+
+            moi = kiem_va_cap_nhat(library.paths)
+            if moi:
+                logging.getLogger("musicplayer").info(
+                    "Da tai yt-dlp %s, se dung tu lan mo sau", moi
+                )
+
+        # threading.Thread chu khong phai QThread: cong viec nay chi cham file va
+        # mang, khong cham Qt hay SQLite. Gan de len QThread.run la mot cach hack
+        # khong dang tin vi run() la ham ao ben C++.
+        threading.Thread(target=kiem_ytdlp, daemon=True, name="ytdlp-update").start()
+
+        khay = TrayIcon()
+        khay.yeu_cau_phat_dung.connect(playback.toggle_pause)
+        khay.yeu_cau_bai_sau.connect(playback.next)
+        khay.yeu_cau_bai_truoc.connect(playback.previous)
+        khay.yeu_cau_hien_cua_so.connect(cua_so.show)
+        khay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
+        khay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
+        khay.yeu_cau_thoat.connect(thoat)
+        playback.track_changed.connect(khay.cap_nhat_bai)
+        playback.state_changed.connect(khay.cap_nhat_trang_thai)
+        khay.cap_nhat_bai(playback.queue.current)
+        khay.show()
+
+        overlay = MiniOverlay(cua_so.cache)
+        overlay.yeu_cau_phat_dung.connect(playback.toggle_pause)
+        overlay.yeu_cau_bai_sau.connect(playback.next)
+        overlay.yeu_cau_bai_truoc.connect(playback.previous)
+        overlay.yeu_cau_am_luong.connect(playback.set_volume)
+        overlay.yeu_cau_am_luong.connect(cua_so.thanh_duoi.dat_am_luong)
+        cua_so.thanh_duoi.yeu_cau_am_luong.connect(overlay.dat_am_luong)
+        overlay.yeu_cau_hien_cua_so.connect(cua_so.show)
+        overlay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
+        overlay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
+        playback.track_changed.connect(overlay.dat_bai)
+        playback.state_changed.connect(overlay.dat_trang_thai)
+        playback.position_changed.connect(overlay.dat_vi_tri)
+        playback.duration_changed.connect(overlay.dat_thoi_luong)
+        overlay.dat_bai(playback.queue.current)
+        overlay.dat_trang_thai(playback.player.state)
+        overlay.dat_am_luong(playback.volume)
+        if playback.vi_tri_khoi_phuc_ms > 0:
+            overlay.dat_vi_tri(playback.vi_tri_khoi_phuc_ms)
+
+        def hien_overlay_khi_thu_gon() -> None:
+            if load_config(library.paths).get("mini_overlay_enabled", True):
+                overlay.dat_am_luong(playback.volume)
+                overlay.hien_muot()
+
+        cua_so.da_thu_gon.connect(hien_overlay_khi_thu_gon)
+        cua_so.da_hien_lai.connect(overlay.an_muot)
+
+        def xep_tu_url(url: str) -> None:
+            from musicplayer.url_parse import video_id_tu_url
+
+            video_id = video_id_tu_url(url)
+            if video_id is not None:
+                tai_ve.them(video_id, video_id)
+
+        token = lay_token(library.paths)
+
+        def sao_chep_token():
+            app.clipboard().setText(token)
+            if QSystemTrayIcon.supportsMessages():
+                khay.showMessage(
+                    "Mousike",
+                    "Đã sao chép token. Dán vào trang tuỳ chọn của extension.",
+                    khay.icon(),
+                    4000,
+                )
+
+        khay.yeu_cau_sao_chep_token.connect(sao_chep_token)
+
+        if config.get("local_server_enabled", True):
+            cau_noi = CauNoi()
+            cau_noi.yeu_cau_them.connect(xep_tu_url)
+            # Server khong duoc cham database: no chi doc ban chup nay, con ban chup
+            # duoc cap nhat tu luong chinh moi khi thu vien doi (tai xong, xoa, don).
+            da_co = TapVideoDaCo(library.tat_ca_video_id())
+            cap_nhat_da_co = lambda *_: da_co.cap_nhat(library.tat_ca_video_id())
+            tai_ve.tai_xong.connect(cap_nhat_da_co)
+            cua_so.thu_vien_doi.connect(cap_nhat_da_co)
+            may_chu = LocalServer(token, cau_noi, da_co=da_co)
+            if not may_chu.bat_dau() and QSystemTrayIcon.supportsMessages():
+                khay.showMessage(
+                    "Mousike",
+                    "Cổng 47823 đang bận, extension sẽ không kết nối được.",
+                    khay.icon(),
+                    4000,
+                )
+
+        if config.get("clipboard_watch_enabled", True):
+            theo_doi = ClipboardWatcher(app.clipboard())
+
+            def hoi_tai(video_id: str, url: str) -> None:
+                if QSystemTrayIcon.supportsMessages():
+                    khay.showMessage(
+                        "Thêm vào thư viện?",
+                        "Bấm vào đây để tải bài vừa copy.",
+                        khay.icon(),
+                        ClipboardWatcher.HET_HAN_GIAY * 1000,
+                    )
+
+            def khi_bam_thong_bao() -> None:
+                video_id = theo_doi.xac_nhan()
+                if video_id is not None:
+                    tai_ve.them(video_id, video_id)
+
+            theo_doi.yeu_cau_hoi.connect(hoi_tai)
+            khay.messageClicked.connect(khi_bam_thong_bao)
+            theo_doi.bat_dau()
+
+        def bao_thu_gon():
+            if QSystemTrayIcon.supportsMessages():
+                khay.showMessage(
+                    "Mousike",
+                    "App vẫn đang chạy dưới khay hệ thống.",
+                    khay.icon(),
+                    4000,
+                )
+
+        cua_so.can_bao_thu_gon.connect(bao_thu_gon)
+
+        if config.get("global_media_keys", True):
+            phim = MediaHotkeys()
+            da_dang_ky = phim.bat_dau()
+            # Ghi nhat ky: mot app khac chiem phim tu truoc thi RegisterHotKey that
+            # bai IM LANG, va nguoi dung chi thay "bam phim media khong an gi" ma
+            # khong co manh moi nao de lan ra.
+            thieu = [
+                t for t in ("phat_dung", "bai_truoc", "bai_sau") if t not in da_dang_ky
+            ]
+            logging.getLogger("musicplayer.hotkeys").info(
+                "Phim media dang ky duoc: %s%s",
+                ", ".join(da_dang_ky) or "khong phim nao",
+                f" | app khac dang chiem: {', '.join(thieu)}" if thieu else "",
+            )
+            if da_dang_ky:
+                app.installNativeEventFilter(phim)
+                phim.phat_dung.connect(playback.toggle_pause)
+                phim.bai_sau.connect(playback.next)
+                phim.bai_truoc.connect(playback.previous)
+        else:
+            logging.getLogger("musicplayer.hotkeys").info(
+                "Phim media tat trong cau hinh"
+            )
+
+    class _CauNoiCapNhat(QObject):
+        co_ban_moi = Signal(object)
+
+    cau_noi_cn = _CauNoiCapNhat()
+    cau_noi_cn.co_ban_moi.connect(cua_so.hien_co_ban_moi)
+
+    def kiem_cap_nhat_nen():
+        if da_don:
+            return
+
+        def _chay():
+            from musicplayer.app_update import kiem_tra_cap_nhat
+
+            try:
+                tk = load_config(library.paths).get("github_token", "")
+                moi = kiem_tra_cap_nhat(token=tk)
+                if moi is not None:
+                    cau_noi_cn.co_ban_moi.emit(moi)
+            except Exception:
+                pass
+
+        threading.Thread(target=_chay, daemon=True, name="app-update-check").start()
+
+    QTimer.singleShot(0, khoi_dong_dich_vu_nen)
+    QTimer.singleShot(3000, kiem_cap_nhat_nen)
+
     ma = app.exec()
     don_dep()
     return ma

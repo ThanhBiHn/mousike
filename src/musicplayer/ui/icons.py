@@ -8,9 +8,11 @@ Ban Windows N, KN hay Server co the thieu ca MDL2. Luc do app xau di chu
 khong vo: nhan() tra ve mot ky tu thuong thay cho glyph.
 """
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtGui import QFont, QFontDatabase
 
 FONT_ICON = "Segoe MDL2 Assets"
+_CO_FONT_CACHE: bool | None = None
 
 MA = {
     "play": 0xE768,
@@ -57,7 +59,13 @@ CHU_LUI = {
 
 
 def co_font_icon() -> bool:
-    return FONT_ICON in QFontDatabase.families()
+    global _CO_FONT_CACHE
+    if _CO_FONT_CACHE is not None:
+        return _CO_FONT_CACHE
+    ket_qua = FONT_ICON in QFontDatabase.families()
+    if QCoreApplication.instance() is not None:
+        _CO_FONT_CACHE = ket_qua
+    return ket_qua
 
 
 def nhan(ten: str) -> str:

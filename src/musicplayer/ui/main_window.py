@@ -1,7 +1,7 @@
 import subprocess
 import sys
 
-from PySide6.QtCore import QEvent, Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QRectF, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from musicplayer.config import load_config, save_config
+from musicplayer.config import ghi_khoa, load_config, save_config
 from musicplayer.library import Library
 from musicplayer.metadata import strip_accents
 from musicplayer.playback import Playback
@@ -30,6 +30,7 @@ from musicplayer.ui.covers import BoNhoDemAnhBia
 from musicplayer.ui.download_panel import DownloadPanel
 from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
+from musicplayer.ui.hero_banner import TheNoiBat
 from musicplayer.ui.icons import font_icon
 from musicplayer.ui.icons import nhan as nhan_icon
 from musicplayer.ui.logo import icon_app
@@ -42,6 +43,7 @@ from musicplayer.ui.sleep_timer import HenGioTat
 from musicplayer.ui.style import sinh_qss
 from musicplayer.ui.theme import MAU, SO_DO
 from musicplayer.ui.track_list import TrackListView
+from musicplayer.ui.vector_icons import ve_icon_vector
 from musicplayer.ui.win_chrome import ap_dung_thanh_tieu_de_toi
 
 VONG_LAP = [RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE]
@@ -82,6 +84,38 @@ def _icon_tim_kiem() -> QIcon:
     return QIcon(pm)
 
 
+class _NutCheDoXem(NutCoPhanHoi):
+    """Nut chuyen che do Danh sach <-> Luoi anh bia voi icon vector sac net."""
+
+    def __init__(self, parent=None):
+        super().__init__("", parent)
+        self.setObjectName("nut_loc_nho")
+        self.setCheckable(True)
+        self.setFixedSize(30, 30)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._cap_nhat_goi_y()
+        self.toggled.connect(lambda _: self._cap_nhat_goi_y())
+
+    def _cap_nhat_goi_y(self) -> None:
+        self.setToolTip(
+            "Chuyển sang chế độ danh sách"
+            if self.isChecked()
+            else "Chuyển sang lưới ảnh bìa"
+        )
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        mau = QColor(MAU["nhan_sang"] if self.isChecked() else MAU["chu_vua"])
+        ten_icon = "danh_sach" if self.isChecked() else "luoi"
+        ve_icon_vector(p, ten_icon, QRectF(self.rect()), mau, co=14.0)
+        p.end()
+
+
 class MainWindow(QMainWindow):
     """Cua so chinh.
 
@@ -107,6 +141,7 @@ class MainWindow(QMainWindow):
         self.playlist_hien_tai_id: int | None = None
         self.cache = BoNhoDemAnhBia(library.paths.covers_dir)
         self._da_ap_chrome_toi = False
+        self._so_bai_hien_tai = 0
 
         self.setWindowTitle("Mousike")
         self.setWindowIcon(icon_app())
@@ -126,6 +161,16 @@ class MainWindow(QMainWindow):
         self.nhan_thong_ke_trang.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
         )
+
+        self.nut_cap_nhat = NutCoPhanHoi("")
+        self.nut_cap_nhat.setObjectName("nut_loc_nho")
+        self.nut_cap_nhat.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_cap_nhat.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.nut_cap_nhat.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.nut_cap_nhat.setVisible(False)
+        self.nut_cap_nhat.clicked.connect(lambda: self.doi_muc("cai_dat"))
 
         self.nut_playlist = NutCoPhanHoi("Playlist ▾")
         self.nut_playlist.setObjectName("nut_loc_nho")
@@ -157,11 +202,15 @@ class MainWindow(QMainWindow):
             self.hop_sap_xep.addItem(nhan, khoa)
         self.hop_sap_xep.currentIndexChanged.connect(lambda _: self.nap_lai_danh_sach())
 
+        self.nut_che_do_xem = _NutCheDoXem()
+        self.nut_che_do_xem.toggled.connect(self._on_doi_che_do_xem)
+
         hang_tieu_de = QHBoxLayout()
         hang_tieu_de.setContentsMargins(0, 0, 0, 0)
         hang_tieu_de.setSpacing(SO_DO["le_nho"])
         hang_tieu_de.addWidget(self.nhan_tieu_de_trang)
         hang_tieu_de.addWidget(self.nhan_thong_ke_trang, 1)
+        hang_tieu_de.addWidget(self.nut_cap_nhat)
         hang_tieu_de.addWidget(self.nut_playlist)
         hang_tieu_de.addWidget(self.nut_loc_yeu_thich)
         hang_tieu_de.addWidget(self.hop_sap_xep)
@@ -190,6 +239,7 @@ class MainWindow(QMainWindow):
         # khoang dem thi nut troi vao giua man hinh.
         hang_tren.addWidget(self.o_tim, 100)
         hang_tren.addStretch(1)
+        hang_tren.addWidget(self.nut_che_do_xem)
         hang_tren.addWidget(self.nut_them)
 
         self.danh_sach = TrackListView(self.cache)
@@ -219,6 +269,10 @@ class MainWindow(QMainWindow):
         self.chong_danh_sach.addWidget(self.danh_sach)
         self.chong_danh_sach.addWidget(self.rong_thu_vien)
 
+        self.banner_noi_bat = TheNoiBat(self.cache)
+        self.banner_noi_bat.yeu_cau_phat_dung.connect(self._on_banner_phat_dung)
+        self.banner_noi_bat.setVisible(False)
+
         self.bang_tai = DownloadPanel()
         self.trang_tim = SearchPage(library)
         self.trang_tim.da_xep_hang.connect(self.nap_lai_hang_doi)
@@ -230,6 +284,8 @@ class MainWindow(QMainWindow):
         )
         self.trang_cai_dat.da_doi_thu_muc.connect(self._on_thu_vien_doi_ngoai)
         self.trang_cai_dat.da_don_thu_vien.connect(self._on_thu_vien_doi_ngoai)
+        self.trang_cai_dat.tim_thay_cap_nhat.connect(self.hien_co_ban_moi)
+        self.trang_cai_dat.yeu_cau_thoat_de_cap_nhat.connect(self.yeu_cau_thoat.emit)
 
         self.chong = QStackedWidget()
         self.chong.addWidget(self.chong_danh_sach)
@@ -242,6 +298,7 @@ class MainWindow(QMainWindow):
         giua.setSpacing(SO_DO["le"])
         giua.addLayout(hang_tieu_de)
         giua.addLayout(hang_tren)
+        giua.addWidget(self.banner_noi_bat)
         giua.addWidget(self.chong, 1)
 
         tren = QHBoxLayout()
@@ -292,6 +349,44 @@ class MainWindow(QMainWindow):
             self._da_ap_chrome_toi = True
             ap_dung_thanh_tieu_de_toi(self)
         self.da_hien_lai.emit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._cap_nhat_hien_banner()
+
+    def hien_co_ban_moi(self, thong_tin) -> None:
+        if thong_tin is None:
+            self.nut_cap_nhat.setVisible(False)
+            return
+        self.nut_cap_nhat.setText(f"↑ v{thong_tin.phien_ban}")
+        self.nut_cap_nhat.setToolTip(
+            f"Đã có Mousike v{thong_tin.phien_ban} — bấm để cập nhật"
+        )
+        self.nut_cap_nhat.setVisible(True)
+        self.trang_cai_dat.dat_thong_tin_cap_nhat(thong_tin)
+
+    def _on_doi_che_do_xem(self, bat_luoi: bool) -> None:
+        self.danh_sach.dat_che_do_luoi(bat_luoi)
+        paths = getattr(self, "_paths", None)
+        if paths is not None:
+            ghi_khoa(paths, "che_do_luoi", bool(bat_luoi))
+
+    def _on_banner_phat_dung(self) -> None:
+        if self.playback.queue.current is not None:
+            self.playback.toggle_pause()
+            return
+        tracks = self._tracks_hien_tai()
+        if tracks:
+            self.playback.play_tracks(tracks, 0)
+
+    def _cap_nhat_hien_banner(self) -> None:
+        nen_hien = (
+            self.muc_hien_tai == "tat_ca"
+            and self._so_bai_hien_tai > 0
+            and not self.o_tim.text().strip()
+            and self.height() >= 530
+        )
+        self.banner_noi_bat.setVisible(nen_hien)
 
     def _noi_thanh_duoi(self) -> None:
         self.thanh_duoi.yeu_cau_phat_dung.connect(self.playback.toggle_pause)
@@ -345,6 +440,7 @@ class MainWindow(QMainWindow):
         dang_chay = trang_thai == "playing"
         self.danh_sach.dat_dang_chay(dang_chay)
         self.sidebar.dat_trang_thai_phat(dang_chay)
+        self.banner_noi_bat.dat_dang_phat(dang_chay)
         self._cap_nhat_tieu_de_cua_so()
 
     def _on_ngau_nhien(self, bat: bool) -> None:
@@ -375,7 +471,10 @@ class MainWindow(QMainWindow):
             return
         self.thanh_duoi.dat_bai(dang)
         self.sidebar.dat_bai_dang_phat(dang)
-        self.sidebar.dat_trang_thai_phat(self.playback.player.state == "playing")
+        self.banner_noi_bat.dat_bai(dang)
+        dang_chay = self.playback.player.state == "playing"
+        self.sidebar.dat_trang_thai_phat(dang_chay)
+        self.banner_noi_bat.dat_dang_phat(dang_chay)
         if dang.duration_sec > 0:
             self.thanh_duoi.dat_thoi_luong(dang.duration_sec * 1000)
         vi_tri = self.playback.vi_tri_khoi_phuc_ms
@@ -400,6 +499,7 @@ class MainWindow(QMainWindow):
     def _on_doi_bai(self, track) -> None:
         self.thanh_duoi.dat_bai(track)
         self.sidebar.dat_bai_dang_phat(track)
+        self.banner_noi_bat.dat_bai(track)
         self.danh_sach.dat_bai_dang_phat(track.id if track else None)
         self._cap_nhat_tieu_de_cua_so()
 
@@ -533,11 +633,13 @@ class MainWindow(QMainWindow):
         self.nut_playlist.setVisible(ten == "tat_ca")
         self.nut_loc_yeu_thich.setVisible(o_thu_vien)
         self.hop_sap_xep.setVisible(o_thu_vien)
+        self.nut_che_do_xem.setVisible(o_thu_vien)
         self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
         self._cap_nhat_tieu_de_trang("")
         if ten == "dang_tai":
             self.nap_lai_hang_doi()
         self.nap_lai_danh_sach()
+        self._cap_nhat_hien_banner()
 
     def _on_phat_tiep(self, tracks: list) -> None:
         so = self.playback.chen_ke_tiep(tracks)
@@ -667,6 +769,7 @@ class MainWindow(QMainWindow):
         if xoa_dang_phat:
             self.thanh_duoi.dat_bai(self.playback.queue.current)
             self.sidebar.dat_bai_dang_phat(self.playback.queue.current)
+            self.banner_noi_bat.dat_bai(self.playback.queue.current)
 
         self.nap_lai_danh_sach()
         self.trang_tim.lam_moi_da_co()
@@ -722,9 +825,12 @@ class MainWindow(QMainWindow):
         if self.muc_hien_tai in ("dang_tai", "tim", "cai_dat"):
             return
         tracks = self._tracks_hien_tai()
+        self._so_bai_hien_tai = len(tracks)
         self.danh_sach.dat_tracks(tracks)
         dang = self.playback.queue.current
         self.danh_sach.dat_bai_dang_phat(dang.id if dang else None)
+        self.banner_noi_bat.dat_bai(dang or (tracks[0] if tracks else None))
+        self._cap_nhat_hien_banner()
         self._cap_nhat_rong(len(tracks), self.o_tim.text().strip())
         if tracks:
             tong_giay = sum(t.duration_sec for t in tracks)
@@ -848,6 +954,12 @@ class MainWindow(QMainWindow):
     def dat_config(self, config: dict, paths) -> None:
         self._config = config
         self._paths = paths
+        bat_luoi = bool(config.get("che_do_luoi", False))
+        self.nut_che_do_xem.blockSignals(True)
+        self.nut_che_do_xem.setChecked(bat_luoi)
+        self.nut_che_do_xem.blockSignals(False)
+        self.nut_che_do_xem._cap_nhat_goi_y()
+        self.danh_sach.dat_che_do_luoi(bat_luoi)
 
     def khoi_phuc_hinh_hoc_da_luu(self) -> None:
         khoi_phuc_hinh_hoc(self, self.library.load_state().window_geometry)

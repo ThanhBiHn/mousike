@@ -21,6 +21,8 @@ CAC_ICON = (
     "hen_gio",
     "mo_rong",
     "dong",
+    "luoi",
+    "danh_sach",
 )
 
 

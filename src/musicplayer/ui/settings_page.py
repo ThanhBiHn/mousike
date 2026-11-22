@@ -10,7 +10,7 @@ tung ky tu la vo nghia.
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -23,10 +23,59 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from musicplayer import PHIEN_BAN
+from musicplayer.app_update import (
+    LoiCapNhat,
+    ThongTinCapNhat,
+    khoi_chay_cap_nhat_windows,
+    kiem_tra_cap_nhat,
+)
 from musicplayer.config import ghi_khoa, lay_token, load_config
 from musicplayer.library import Library
+from musicplayer.paths import thu_muc_app
 from musicplayer.ui.motion import CongTacBatTat, NutCoPhanHoi
 from musicplayer.ui.theme import SO_DO
+
+
+class _LuongKiemTraCapNhat(QThread):
+    xong = Signal(object, str)  # (ThongTinCapNhat | None, loi)
+
+    def __init__(self, token: str = "", parent=None):
+        super().__init__(parent)
+        self._token = token
+
+    def run(self) -> None:
+        try:
+            thong_tin = kiem_tra_cap_nhat(token=self._token)
+            self.xong.emit(thong_tin, "")
+        except LoiCapNhat as exc:
+            self.xong.emit(None, str(exc))
+        except Exception as exc:
+            self.xong.emit(None, f"Không kiểm tra được cập nhật: {exc}")
+
+
+class _LuongTaiCapNhat(QThread):
+    tien_trinh = Signal(int, int)
+    xong = Signal(bool, str)  # (ok, thong_diep)
+
+    def __init__(self, thong_tin: ThongTinCapNhat, token: str = "", parent=None):
+        super().__init__(parent)
+        self._thong_tin = thong_tin
+        self._token = token
+
+    def run(self) -> None:
+        try:
+            khoi_chay_cap_nhat_windows(
+                self._thong_tin,
+                thu_muc_app(),
+                token=self._token,
+                bao_tien_trinh=lambda da, tong: self.tien_trinh.emit(da, tong),
+            )
+            self.xong.emit(True, "Đang cài bản mới và mở lại ứng dụng...")
+        except LoiCapNhat as exc:
+            self.xong.emit(False, str(exc))
+        except Exception as exc:
+            self.xong.emit(False, f"Cập nhật thất bại: {exc}")
 
 
 def doc_duoc(so_byte: int) -> str:
@@ -56,12 +105,18 @@ def dung_luong_thu_muc(thu_muc: Path) -> tuple[int, int]:
 class SettingsPage(QWidget):
     da_doi_thu_muc = Signal()
     da_don_thu_vien = Signal()
+    yeu_cau_thoat_de_cap_nhat = Signal()
+    tim_thay_cap_nhat = Signal(object)
 
     def __init__(self, library: Library, parent=None):
         super().__init__(parent)
         self.library = library
         # Dung cac cong tac luc nap KHONG duoc dem theo mot lan ghi config.
         self._dang_nap = True
+        self._da_nap_dung_luong = False
+        self._thong_tin_cap_nhat: ThongTinCapNhat | None = None
+        self._luong_kiem_tra: _LuongKiemTraCapNhat | None = None
+        self._luong_tai_cap_nhat: _LuongTaiCapNhat | None = None
         # Hai ham hoi trang thai, cua so chinh noi vao. Mac dinh khong chan:
         # test va CLI khong co playback lan download manager.
         self._dang_phat = lambda: False
@@ -86,10 +141,17 @@ class SettingsPage(QWidget):
         self._nhom_tai_nhac(config)
         self._nhom_tich_hop(config)
         self._nhom_ban_phim(config)
+        self._nhom_cap_nhat(config)
         self._cot.addStretch(1)
 
-        self.nap_lai_dung_luong()
+        # Khong quet thu muc nhac ngay trong __init__ de khoi dong app nhanh hon;
+        # chi quet khi nguoi dung that su mo trang Cai dat (showEvent / doi_muc).
         self._dang_nap = False
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._da_nap_dung_luong:
+            self.nap_lai_dung_luong()
 
     # --- dung khoi ------------------------------------------------------
 
@@ -273,7 +335,129 @@ class SettingsPage(QWidget):
             "khác không nhận được nữa. Cần mở lại app sau khi đổi.",
         )
 
+    def _nhom_cap_nhat(self, config: dict) -> None:
+        trong = self._the("CẬP NHẬT ỨNG DỤNG")
+
+        self.nhan_phien_ban = QLabel(f"Phiên bản hiện tại: v{PHIEN_BAN}")
+        self.nhan_phien_ban.setObjectName("duong_dan")
+        trong.addWidget(self.nhan_phien_ban)
+
+        self.nut_kiem_tra_cap_nhat = self._nut("Kiểm tra cập nhật")
+        self.nut_kiem_tra_cap_nhat.clicked.connect(self._on_kiem_tra_cap_nhat)
+
+        self.nut_cap_nhat_ngay = self._nut("Cập nhật ngay")
+        self.nut_cap_nhat_ngay.setObjectName("nut_chinh")
+        self.nut_cap_nhat_ngay.setVisible(False)
+        self.nut_cap_nhat_ngay.clicked.connect(self._on_cap_nhat_ngay)
+
+        hang_nut = QHBoxLayout()
+        hang_nut.setContentsMargins(0, 0, 0, 0)
+        hang_nut.setSpacing(SO_DO["le_nho"])
+        hang_nut.addWidget(self.nut_kiem_tra_cap_nhat)
+        hang_nut.addWidget(self.nut_cap_nhat_ngay)
+        hang_nut.addStretch(1)
+        trong.addLayout(hang_nut)
+
+        self.nhan_cap_nhat = QLabel("")
+        self.nhan_cap_nhat.setObjectName("chu_mo")
+        self.nhan_cap_nhat.setWordWrap(True)
+        self.nhan_cap_nhat.setVisible(False)
+        trong.addWidget(self.nhan_cap_nhat)
+
+        self.o_github_token = QLineEdit(config.get("github_token", ""))
+        self.o_github_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.o_github_token.setPlaceholderText(
+            "GitHub token (tuỳ chọn — chỉ cần nếu kho riêng tư)"
+        )
+        self.o_github_token.editingFinished.connect(self._on_luu_github_token)
+        trong.addWidget(self.o_github_token)
+
+        ghi_chu = QLabel(
+            "Cập nhật trực tiếp không mất thư viện nhạc hay playlist. "
+            "Hoặc tải MousikeSetup.exe chạy đè lên bản cũ."
+        )
+        ghi_chu.setObjectName("chu_mo")
+        ghi_chu.setWordWrap(True)
+        trong.addWidget(ghi_chu)
+
     # --- hanh dong ------------------------------------------------------
+
+    def _on_luu_github_token(self) -> None:
+        self._ghi("github_token", self.o_github_token.text().strip())
+
+    def _bao_cap_nhat(self, chu: str) -> None:
+        self.nhan_cap_nhat.setText(chu)
+        self.nhan_cap_nhat.setVisible(bool(chu))
+
+    def dat_thong_tin_cap_nhat(self, thong_tin: ThongTinCapNhat | None) -> None:
+        self._thong_tin_cap_nhat = thong_tin
+        if thong_tin is not None:
+            self.nut_cap_nhat_ngay.setText(f"Cập nhật lên v{thong_tin.phien_ban}")
+            self.nut_cap_nhat_ngay.setVisible(True)
+            self._bao_cap_nhat(
+                f"Đã có phiên bản mới v{thong_tin.phien_ban}. Bấm để tải và cập nhật ngay."
+            )
+        else:
+            self.nut_cap_nhat_ngay.setVisible(False)
+
+    def _on_kiem_tra_cap_nhat(self) -> None:
+        if self._luong_kiem_tra is not None and self._luong_kiem_tra.isRunning():
+            return
+        self.nut_kiem_tra_cap_nhat.setEnabled(False)
+        self._bao_cap_nhat("Đang kiểm tra bản mới trên GitHub...")
+        token = self.o_github_token.text().strip()
+        luong = _LuongKiemTraCapNhat(token=token, parent=self)
+        luong.xong.connect(self._on_kiem_tra_xong)
+        self._luong_kiem_tra = luong
+        luong.start()
+
+    def _on_kiem_tra_xong(self, thong_tin, loi: str) -> None:
+        self.nut_kiem_tra_cap_nhat.setEnabled(True)
+        if loi:
+            self._bao_cap_nhat(loi)
+            return
+        if thong_tin is None:
+            self.dat_thong_tin_cap_nhat(None)
+            self._bao_cap_nhat(f"Bạn đang dùng phiên bản mới nhất (v{PHIEN_BAN}).")
+            return
+        self.dat_thong_tin_cap_nhat(thong_tin)
+        self.tim_thay_cap_nhat.emit(thong_tin)
+
+    def _on_cap_nhat_ngay(self) -> None:
+        if self._thong_tin_cap_nhat is None:
+            return
+        if self._luong_tai_cap_nhat is not None and self._luong_tai_cap_nhat.isRunning():
+            return
+        self.nut_cap_nhat_ngay.setEnabled(False)
+        self.nut_kiem_tra_cap_nhat.setEnabled(False)
+        self._bao_cap_nhat(
+            f"Đang tải bản cập nhật v{self._thong_tin_cap_nhat.phien_ban}..."
+        )
+        token = self.o_github_token.text().strip()
+        luong = _LuongTaiCapNhat(
+            self._thong_tin_cap_nhat, token=token, parent=self
+        )
+        luong.tien_trinh.connect(self._on_tien_trinh_cap_nhat)
+        luong.xong.connect(self._on_tai_cap_nhat_xong)
+        self._luong_tai_cap_nhat = luong
+        luong.start()
+
+    def _on_tien_trinh_cap_nhat(self, da_tai: int, tong: int) -> None:
+        if tong > 0:
+            pct = min(100, int(da_tai * 100 / tong))
+            self._bao_cap_nhat(
+                f"Đang tải cập nhật... {pct}% ({doc_duoc(da_tai)} / {doc_duoc(tong)})"
+            )
+        else:
+            self._bao_cap_nhat(f"Đang tải cập nhật... {doc_duoc(da_tai)}")
+
+    def _on_tai_cap_nhat_xong(self, ok: bool, thong_diep: str) -> None:
+        self._bao_cap_nhat(thong_diep)
+        if ok:
+            self.yeu_cau_thoat_de_cap_nhat.emit()
+        else:
+            self.nut_cap_nhat_ngay.setEnabled(True)
+            self.nut_kiem_tra_cap_nhat.setEnabled(True)
 
     def _on_luu_khoa(self) -> None:
         self._ghi("youtube_api_key", self.o_khoa_api.text().strip())
@@ -309,6 +493,7 @@ class SettingsPage(QWidget):
             self.da_don_thu_vien.emit()
 
     def nap_lai_dung_luong(self) -> None:
+        self._da_nap_dung_luong = True
         so, tong = dung_luong_thu_muc(self.library.paths.music_dir)
         self.nhan_dung_luong.setText(f"{so} file · {doc_duoc(tong)}")
         self.nhan_thu_muc.setText(str(self.library.paths.music_dir))

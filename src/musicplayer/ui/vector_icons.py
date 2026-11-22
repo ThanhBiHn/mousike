@@ -259,4 +259,26 @@ def ve_icon_vector(
             QPointF(cx - 3.8 * s, cy + 3.8 * s),
         )
 
+    elif ten == "luoi":
+        # Luoi 2x2 o vuong bo goc cho che do xem anh bia
+        painter.setPen(_net(mau, 1.45 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        canh = 4.4 * s
+        r = 1.2 * s
+        for dx_o in (-5.2 * s, 0.8 * s):
+            for dy_o in (-5.2 * s, 0.8 * s):
+                painter.drawRoundedRect(
+                    QRectF(cx + dx_o, cy + dy_o, canh, canh), r, r
+                )
+
+    elif ten == "danh_sach":
+        # 3 thanh ngang gon gang cho che do danh sach
+        painter.setPen(_net(mau, 1.6 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for dy_o in (-3.8 * s, 0.0, 3.8 * s):
+            painter.drawLine(
+                QPointF(cx - 5.2 * s, cy + dy_o),
+                QPointF(cx + 5.2 * s, cy + dy_o),
+            )
+
     painter.restore()

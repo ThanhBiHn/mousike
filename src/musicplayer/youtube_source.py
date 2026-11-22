@@ -3,10 +3,33 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-import yt_dlp
-from googleapiclient.discovery import build
-
 from musicplayer.metadata import normalize_title, safe_filename
+
+
+def _lay_yt_dlp():
+    mod = globals().get("yt_dlp")
+    if mod is None:
+        import yt_dlp as mod
+
+        globals()["yt_dlp"] = mod
+    return mod
+
+
+def _lay_build():
+    fn = globals().get("build")
+    if fn is None:
+        from googleapiclient.discovery import build as fn
+
+        globals()["build"] = fn
+    return fn
+
+
+def __getattr__(name: str):
+    if name == "yt_dlp":
+        return _lay_yt_dlp()
+    if name == "build":
+        return _lay_build()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 _DURATION = re.compile(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
 _SPAM = re.compile(r"(?i)\b(1 ?hour|loop|nightcore|sped ?up|slowed|mix)\b")
@@ -147,7 +170,15 @@ class YouTubeSource:
         self.ffmpeg_dir = ffmpeg_dir
         self.js_runtimes = js_runtimes
         self.deno_path = deno_path
-        self._youtube = build("youtube", "v3", developerKey=api_key)
+        self._youtube_client = None
+
+    @property
+    def _youtube(self):
+        if self._youtube_client is None:
+            self._youtube_client = _lay_build()(
+                "youtube", "v3", developerKey=self.api_key
+            )
+        return self._youtube_client
 
     def search(self, query: str, limit: int = 8) -> list[SearchResult]:
         found = (
@@ -181,7 +212,7 @@ class YouTubeSource:
     ) -> list[SearchResult]:
         # Nhan URL da dung dang (xem url_parse.url_danh_sach_tu_text), khong tu
         # ghep: mix RD... chi mo duoc qua link watch.
-        with yt_dlp.YoutubeDL(build_flat_opts(cookies_from_browser)) as ydl:
+        with _lay_yt_dlp().YoutubeDL(build_flat_opts(cookies_from_browser)) as ydl:
             info = ydl.extract_info(url, download=False)
         results = []
         da_thay = set()
@@ -239,7 +270,7 @@ class YouTubeSource:
         )
 
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
+            with _lay_yt_dlp().YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(
                     f"https://www.youtube.com/watch?v={video_id}", download=True
                 )

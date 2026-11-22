@@ -27,6 +27,10 @@ DEFAULTS = {
     "playlist_dung_chrome_cookie": False,
     # Hien thanh dieu khien noi nho gon o goc duoi-phai khi thu gon cua so.
     "mini_overlay_enabled": True,
+    # Che do hien thi thu vien: False = danh sach, True = luoi anh bia.
+    "che_do_luoi": False,
+    # Token GitHub tuy chon (chi can neu kho GitHub de che do rieng tu khi tu cap nhat).
+    "github_token": "",
 }
 
 

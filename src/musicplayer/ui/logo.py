@@ -154,11 +154,17 @@ def pixmap_logo(canh: int) -> QPixmap:
     return pm
 
 
+_ICON_CACHE: QIcon | None = None
+
+
 def icon_app() -> QIcon:
-    ic = QIcon()
-    for co in CO_ICON:
-        ic.addPixmap(pixmap_logo(co))
-    return ic
+    global _ICON_CACHE
+    if _ICON_CACHE is None:
+        ic = QIcon()
+        for co in CO_ICON:
+            ic.addPixmap(pixmap_logo(co))
+        _ICON_CACHE = ic
+    return _ICON_CACHE
 
 
 def luu_ico(duong) -> Path:
