@@ -1,0 +1,134 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Phiên bản phát hành (vd: 1.1.0)"
+        required: false
+        default: "1.1.0"
+      publish_release:
+        description: "Tự động tạo/cập nhật GitHub Release"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Cài thư viện Python
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Tải Deno và FFmpeg bản static cho Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          # 1. Deno (JS runtime cho yt-dlp)
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "deno.zip"
+          Expand-Archive -Path "deno.zip" -DestinationPath "." -Force
+          Remove-Item "deno.zip" -Force
+
+          # 2. FFmpeg + FFprobe (bản static essentials, không thiếu DLL)
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+          Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_tmp" -Force
+          New-Item -ItemType Directory -Path "ffmpeg" -Force | Out-Null
+          $binDir = (Get-ChildItem -Path "ffmpeg_tmp" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1).DirectoryName
+          Copy-Item (Join-Path $binDir "ffmpeg.exe") "ffmpeg\ffmpeg.exe" -Force
+          Copy-Item (Join-Path $binDir "ffprobe.exe") "ffmpeg\ffprobe.exe" -Force
+          Remove-Item "ffmpeg.zip", "ffmpeg_tmp" -Recurse -Force
+
+      - name: Đảm bảo có Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build bản portable (Mousike.exe) và kiểm tra đủ mảnh
+        shell: pwsh
+        run: |
+          python scripts/build.py
+          python scripts/check_build.py
+
+      - name: Xác định số phiên bản
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $v = $env:GITHUB_REF_NAME.TrimStart("v")
+          } elseif ("${{ inputs.version }}" -ne "") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "1.1.0"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+
+      - name: Đóng gói file cài đặt MousikeSetup.exe và bản portable ZIP
+        shell: pwsh
+        run: |
+          python scripts/dong_goi_installer.py "${{ steps.ver.outputs.version }}"
+          Compress-Archive -Path "dist\Mousike" -DestinationPath "dist\Mousike-${{ steps.ver.outputs.version }}-portable.zip" -CompressionLevel Optimal
+          Get-ChildItem dist\*.exe, dist\*.zip
+
+      - name: Tải lên Artifact của Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mousike-Windows-${{ steps.ver.outputs.version }}
+          path: |
+            dist/MousikeSetup.exe
+            dist/Mousike-${{ steps.ver.outputs.version }}-portable.zip
+          retention-days: 30
+
+      - name: Xuất bản GitHub Release (link tải thẳng .exe)
+        if: github.event_name == 'push' || inputs.publish_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $setup = "dist/MousikeSetup.exe"
+          $portable = "dist/Mousike-${{ steps.ver.outputs.version }}-portable.zip"
+          $notes = @"
+          ## Mousike $tag (Windows x64)
+
+          - **MousikeSetup.exe**: Bấm đúp để cài thẳng (không cần quyền Admin, tiếng Việt, giữ nguyên thư viện cũ).
+          - **Mousike-${{ steps.ver.outputs.version }}-portable.zip**: Giải nén ra chạy ngay không cần cài.
+
+          Bao gồm toàn bộ Đợt 1, giao diện tối Emil Kowalski + logo M-Wave mới, thanh điều khiển vector 5 nút, Đợt 2 (phím tắt, yêu thích, sắp xếp, phát tiếp theo, sửa bài) và Đợt 3 (playlist tùy chỉnh, hẹn giờ tắt nhạc, dán link video trực tiếp).
+          "@
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $setup $portable --clobber
+          } else {
+            gh release create $tag $setup $portable --title "Mousike $tag" --notes $notes
+          }
