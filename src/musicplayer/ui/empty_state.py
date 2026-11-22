@@ -5,9 +5,10 @@ trong nhu hong chu khong trong nhu dang cho go.
 """
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from musicplayer.ui.logo import pixmap_logo
+from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.theme import SO_DO
 
 CO_LOGO = 64
@@ -40,7 +41,7 @@ class TrangThaiRong(QWidget):
         self.nhan_phu.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.nhan_phu.setVisible(bool(phu))
 
-        self.nut = QPushButton(nhan_nut)
+        self.nut = NutCoPhanHoi(nhan_nut)
         self.nut.setObjectName("nut_chinh")
         self.nut.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut.clicked.connect(self.da_bam)

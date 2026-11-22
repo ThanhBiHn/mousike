@@ -105,3 +105,70 @@ def test_muc_dang_chon_khong_co_o_toi_quanh_chu(qtbot):
 
 def test_co_muc_cai_dat_o_cuoi(thanh):
     assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
+
+
+def test_badge_tai_hien_so_va_an_khi_khong_con(thanh):
+    thanh.show()
+    assert not thanh.nhan_badge_tai.isVisible()
+
+    thanh.dat_badge_tai(3, 0)
+    assert thanh.nhan_badge_tai.isVisible()
+    assert thanh.nhan_badge_tai.text() == "3"
+    assert thanh.nhan_badge_tai.objectName() == "badge_tai"
+
+    thanh.dat_badge_tai(0, 2)
+    assert thanh.nhan_badge_tai.isVisible()
+    assert thanh.nhan_badge_tai.text() == "!2"
+    assert thanh.nhan_badge_tai.objectName() == "badge_tai_loi"
+
+    thanh.dat_badge_tai(0, 0)
+    assert not thanh.nhan_badge_tai.isVisible()
+
+
+def test_goc_nho_dang_phat_an_khi_chua_co_bai_va_hien_khi_co(thanh):
+    from musicplayer.library import Track
+
+    thanh.show()
+    assert not thanh.the_dang_phat.isVisible()
+
+    bai = Track(
+        id=1,
+        video_id="abc12345678",
+        title="Noi nay co anh",
+        artist="Son Tung M-TP",
+        duration_sec=240,
+        file_path="a/b.m4a",
+        cover_path=None,
+        source="search",
+        added_at="2026-09-13T00:00:00+00:00",
+    )
+    thanh.dat_bai_dang_phat(bai)
+    assert thanh.the_dang_phat.isVisible()
+    assert "Noi nay" in thanh.ten_the.text()
+
+    thanh.dat_bai_dang_phat(None)
+    assert not thanh.the_dang_phat.isVisible()
+
+
+def test_the_dang_phat_doi_nhan_theo_trang_thai(thanh):
+    thanh.dat_trang_thai_phat(True)
+    assert "ĐANG PHÁT" in thanh.nhan_tieu_de_the.text()
+
+    thanh.dat_trang_thai_phat(False)
+    assert "TẠM DỪNG" in thanh.nhan_tieu_de_the.text()
+
+
+def test_vach_chi_bao_truot_theo_muc_dang_chon(thanh):
+    thanh.resize(SO_DO["sidebar_rong"], 480)
+    thanh.show()
+
+    y_dau = thanh._vi_tri_vach_y
+    assert y_dau is not None
+    assert thanh._vach.isVisible()
+
+    thanh._nut["gan_day"].click()
+    assert thanh._anim_vach.endValue() > y_dau
+
+    thanh.bo_chon_het()
+    assert not thanh._vach.isVisible()
+

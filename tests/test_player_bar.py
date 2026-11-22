@@ -210,5 +210,18 @@ def test_nut_dieu_khien_khong_nhan_tieu_diem(bar):
     """Khung tieu diem net dut quanh nut dieu khien trong nhu mot loi ve."""
     from PySide6.QtCore import Qt
 
-    for nut in (bar.nut_truoc, bar.nut_phat, bar.nut_sau, bar.nut_lap):
+    for nut in (bar.nut_truoc, bar.nut_phat, bar.nut_sau, bar.nut_lap, bar.nhan_loa):
         assert nut.focusPolicy() == Qt.FocusPolicy.NoFocus
+
+
+def test_bam_loa_tat_roi_bat_lai_dung_am_luong_cu(bar):
+    from musicplayer.ui import icons
+
+    bar.dat_am_luong(65)
+    bar.nhan_loa.click()
+    assert bar.thanh_am_luong.value() == 0
+    assert bar.nhan_loa.text() == icons.nhan("loa_tat")
+
+    bar.nhan_loa.click()
+    assert bar.thanh_am_luong.value() == 65
+    assert bar.nhan_loa.text() == icons.nhan("loa")

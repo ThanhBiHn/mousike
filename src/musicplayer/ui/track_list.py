@@ -1,4 +1,4 @@
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, Signal
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QListView,
@@ -55,6 +55,14 @@ class TrackListModel(QAbstractListModel):
     def id_dang_phat(self) -> int | None:
         return self._id_dang_phat
 
+    def hang_dang_phat(self) -> int | None:
+        if self._id_dang_phat is None:
+            return None
+        for i, t in enumerate(self._tracks):
+            if t.id == self._id_dang_phat:
+                return i
+        return None
+
 
 class TrackDelegate(QStyledItemDelegate):
     """Tu ve moi dong.
@@ -66,6 +74,7 @@ class TrackDelegate(QStyledItemDelegate):
     def __init__(self, cache: BoNhoDemAnhBia, parent=None):
         super().__init__(parent)
         self.cache = cache
+        self.pha_song: float = 0.0
 
     def sizeHint(self, option, index) -> QSize:
         return QSize(0, SO_DO["dong_cao"])
@@ -76,6 +85,7 @@ class TrackDelegate(QStyledItemDelegate):
             return
 
         phut, giay = divmod(track.duration_sec, 60)
+        dang_phat = track.id == index.model().id_dang_phat()
         # Co trang thai nam o QStyle.StateFlag, KHONG phai QStyleOptionViewItem
         # (lop do khong co StateFlag, viet nham se nem AttributeError luc ve).
         ve_dong(
@@ -87,10 +97,11 @@ class TrackDelegate(QStyledItemDelegate):
                 chu_phai=f"{phut}:{giay:02d}",
                 bia=self.cache.lay(track.cover_path, SO_DO["bia_nho"]),
                 chu_dau=(track.title or "?")[:1].upper(),
-                dang_phat=track.id == index.model().id_dang_phat(),
+                dang_phat=dang_phat,
             ),
             di_qua=bool(option.state & QStyle.StateFlag.State_MouseOver),
             dang_chon=bool(option.state & QStyle.StateFlag.State_Selected),
+            pha_song=self.pha_song if dang_phat else 0.0,
         )
 
 
@@ -105,13 +116,41 @@ class TrackListView(QListView):
         self.setObjectName("danh_sach_bai")
         self._model = TrackListModel([])
         self.setModel(self._model)
-        self.setItemDelegate(TrackDelegate(cache, self))
+        self._delegate = TrackDelegate(cache, self)
+        self.setItemDelegate(self._delegate)
         self.setMouseTracking(True)
         self.setSelectionMode(QListView.SelectionMode.ExtendedSelection)
         self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.doubleClicked.connect(self._on_double_click)
         self.customContextMenuRequested.connect(self._on_chuot_phai)
+
+        self._dang_chay = False
+        self._nhip_song = QTimer(self)
+        self._nhip_song.setInterval(160)
+        self._nhip_song.timeout.connect(self._on_nhip_song)
+
+    def _on_nhip_song(self) -> None:
+        if not self.isVisible():
+            return
+        hang = self._model.hang_dang_phat()
+        if hang is None:
+            return
+        self._delegate.pha_song = (self._delegate.pha_song + 0.55) % 62.8318
+        idx = self._model.index(hang, 0)
+        self.viewport().update(self.visualRect(idx))
+
+    def dat_dang_chay(self, dang_chay: bool) -> None:
+        self._dang_chay = bool(dang_chay)
+        if self._dang_chay:
+            if not self._nhip_song.isActive():
+                self._nhip_song.start()
+        else:
+            self._nhip_song.stop()
+            self._delegate.pha_song = 0.0
+            hang = self._model.hang_dang_phat()
+            if hang is not None:
+                self.viewport().update(self.visualRect(self._model.index(hang, 0)))
 
     def _on_double_click(self, index: QModelIndex) -> None:
         if index.isValid():

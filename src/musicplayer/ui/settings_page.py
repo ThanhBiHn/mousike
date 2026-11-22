@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from musicplayer.config import ghi_khoa, lay_token, load_config
 from musicplayer.library import Library
+from musicplayer.ui.motion import CongTacBatTat, NutCoPhanHoi
 from musicplayer.ui.theme import SO_DO
 
 
@@ -76,7 +77,7 @@ class SettingsPage(QWidget):
         ben_trong = QWidget()
         self._cot = QVBoxLayout(ben_trong)
         self._cot.setContentsMargins(0, 0, SO_DO["le"], 0)
-        self._cot.setSpacing(SO_DO["le"])
+        self._cot.setSpacing(SO_DO["le_lon"])
         cuon.setWidget(ben_trong)
         goc.addWidget(cuon, 1)
 
@@ -93,22 +94,28 @@ class SettingsPage(QWidget):
     # --- dung khoi ------------------------------------------------------
 
     def _the(self, tieu_de: str) -> QVBoxLayout:
+        nhom = QVBoxLayout()
+        nhom.setContentsMargins(0, 0, 0, 0)
+        nhom.setSpacing(6)
+
         nhan = QLabel(tieu_de)
         nhan.setObjectName("tieu_de_nhom")
-        self._cot.addWidget(nhan)
+        nhom.addWidget(nhan)
 
         the = QWidget()
         the.setObjectName("the_nhom")
         trong = QVBoxLayout(the)
         trong.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], SO_DO["le"])
         trong.setSpacing(SO_DO["le_nho"])
-        self._cot.addWidget(the)
+        nhom.addWidget(the)
+
+        self._cot.addLayout(nhom)
         return trong
 
     def _cong_tac(
         self, trong, nhan: str, khoa: str, bat: bool, ghi_chu: str = ""
     ) -> QCheckBox:
-        o = QCheckBox(nhan)
+        o = CongTacBatTat(nhan)
         o.setChecked(bool(bat))
         o.setCursor(Qt.CursorShape.PointingHandCursor)
         o.toggled.connect(lambda v, k=khoa: self._ghi(k, bool(v)))
@@ -127,7 +134,7 @@ class SettingsPage(QWidget):
         muc duy nhat trong hang va layout gian no ra thanh mot thanh chan
         ngang the - da gap dung loi nay hai lan, mot o nut "Them nhac".
         """
-        n = QPushButton(chu)
+        n = NutCoPhanHoi(chu)
         n.setCursor(Qt.CursorShape.PointingHandCursor)
         n.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         return n

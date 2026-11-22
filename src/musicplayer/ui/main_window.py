@@ -1,9 +1,10 @@
 from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMainWindow,
-    QPushButton,
     QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
@@ -18,16 +19,48 @@ from musicplayer.ui.covers import BoNhoDemAnhBia
 from musicplayer.ui.download_panel import DownloadPanel
 from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.geometry import khoi_phuc_hinh_hoc, luu_hinh_hoc
+from musicplayer.ui.icons import font_icon
+from musicplayer.ui.icons import nhan as nhan_icon
 from musicplayer.ui.logo import icon_app
+from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.player_bar import PlayerBar
 from musicplayer.ui.search_page import SearchPage
 from musicplayer.ui.settings_page import SettingsPage
 from musicplayer.ui.sidebar import Sidebar
 from musicplayer.ui.style import sinh_qss
-from musicplayer.ui.theme import SO_DO
+from musicplayer.ui.theme import MAU, SO_DO
 from musicplayer.ui.track_list import TrackListView
+from musicplayer.ui.win_chrome import ap_dung_thanh_tieu_de_toi
 
 VONG_LAP = [RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE]
+
+TIEU_DE_MUC = {
+    "tat_ca": "Tất cả bài hát",
+    "gan_day": "Nghe gần đây",
+    "dang_tai": "Đang tải",
+    "tim": "Thêm nhạc từ YouTube",
+    "cai_dat": "Cài đặt",
+}
+
+
+def _dinh_dang_tong_thoi_luong(tong_giay: int) -> str:
+    tong_phut = max(0, int(tong_giay)) // 60
+    gio, phut = divmod(tong_phut, 60)
+    if gio:
+        return f"{gio} giờ {phut} phút"
+    return f"{phut} phút"
+
+
+def _icon_tim_kiem() -> QIcon:
+    pm = QPixmap(16, 16)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QColor(MAU["chu_mo"]))
+    p.setFont(font_icon(10))
+    p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, nhan_icon("tim_kiem"))
+    p.end()
+    return QIcon(pm)
 
 
 class MainWindow(QMainWindow):
@@ -51,20 +84,37 @@ class MainWindow(QMainWindow):
         self.playback = playback
         self.muc_hien_tai = "tat_ca"
         self.cache = BoNhoDemAnhBia(library.paths.covers_dir)
+        self._da_ap_chrome_toi = False
 
         self.setWindowTitle("Mousike")
         self.setWindowIcon(icon_app())
         self.resize(900, 600)
         self.setStyleSheet(sinh_qss())
 
-        self.sidebar = Sidebar()
+        self.sidebar = Sidebar(self.cache)
         self.sidebar.da_chon.connect(self.doi_muc)
+
+        self.nhan_tieu_de_trang = QLabel(TIEU_DE_MUC["tat_ca"])
+        self.nhan_tieu_de_trang.setObjectName("tieu_de_trang")
+        self.nhan_thong_ke_trang = QLabel("")
+        self.nhan_thong_ke_trang.setObjectName("thong_ke_trang")
+        self.nhan_thong_ke_trang.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom
+        )
+
+        hang_tieu_de = QHBoxLayout()
+        hang_tieu_de.setContentsMargins(0, 0, 0, 0)
+        hang_tieu_de.setSpacing(SO_DO["le"])
+        hang_tieu_de.addWidget(self.nhan_tieu_de_trang)
+        hang_tieu_de.addWidget(self.nhan_thong_ke_trang, 1)
 
         self.o_tim = QLineEdit()
         self.o_tim.setPlaceholderText("Lọc trong thư viện...")
+        self.o_tim.setClearButtonEnabled(True)
+        self.o_tim.addAction(_icon_tim_kiem(), QLineEdit.ActionPosition.LeadingPosition)
         self.o_tim.textChanged.connect(self._on_loc)
 
-        self.nut_them = QPushButton("Thêm nhạc")
+        self.nut_them = NutCoPhanHoi("Thêm nhạc")
         self.nut_them.setObjectName("nut_chinh")
         self.nut_them.setCursor(Qt.CursorShape.PointingHandCursor)
         # An o loc di thi nut tro thanh muc duy nhat trong hang, va layout
@@ -117,8 +167,9 @@ class MainWindow(QMainWindow):
         self.chong.addWidget(self.trang_cai_dat)
 
         giua = QVBoxLayout()
-        giua.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], 0)
+        giua.setContentsMargins(SO_DO["le_lon"], SO_DO["le"], SO_DO["le_lon"], 0)
         giua.setSpacing(SO_DO["le"])
+        giua.addLayout(hang_tieu_de)
         giua.addLayout(hang_tren)
         giua.addWidget(self.chong, 1)
 
@@ -146,7 +197,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(trung_tam)
 
         self.playback.track_changed.connect(self._on_doi_bai)
-        self.playback.state_changed.connect(self.thanh_duoi.dat_trang_thai)
+        self.playback.state_changed.connect(self._on_doi_trang_thai)
         self.playback.position_changed.connect(self.thanh_duoi.dat_vi_tri)
         self.playback.duration_changed.connect(self.thanh_duoi.dat_thoi_luong)
 
@@ -154,6 +205,12 @@ class MainWindow(QMainWindow):
         self._cap_nhat_che_do()
         self._dong_bo_bai_khoi_phuc()
         self.nap_lai_danh_sach()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._da_ap_chrome_toi:
+            self._da_ap_chrome_toi = True
+            ap_dung_thanh_tieu_de_toi(self)
 
     def _noi_thanh_duoi(self) -> None:
         self.thanh_duoi.yeu_cau_phat_dung.connect(self.playback.toggle_pause)
@@ -163,6 +220,12 @@ class MainWindow(QMainWindow):
         self.thanh_duoi.yeu_cau_am_luong.connect(self.playback.set_volume)
         self.thanh_duoi.yeu_cau_ngau_nhien.connect(self._on_ngau_nhien)
         self.thanh_duoi.yeu_cau_lap.connect(self._on_doi_lap)
+
+    def _on_doi_trang_thai(self, trang_thai: str) -> None:
+        self.thanh_duoi.dat_trang_thai(trang_thai)
+        dang_chay = trang_thai == "playing"
+        self.danh_sach.dat_dang_chay(dang_chay)
+        self.sidebar.dat_trang_thai_phat(dang_chay)
 
     def _on_ngau_nhien(self, bat: bool) -> None:
         self.playback.set_shuffle(bat)
@@ -191,6 +254,8 @@ class MainWindow(QMainWindow):
         if dang is None:
             return
         self.thanh_duoi.dat_bai(dang)
+        self.sidebar.dat_bai_dang_phat(dang)
+        self.sidebar.dat_trang_thai_phat(self.playback.player.state == "playing")
         if dang.duration_sec > 0:
             self.thanh_duoi.dat_thoi_luong(dang.duration_sec * 1000)
         vi_tri = self.playback.vi_tri_khoi_phuc_ms
@@ -214,7 +279,12 @@ class MainWindow(QMainWindow):
 
     def _on_doi_bai(self, track) -> None:
         self.thanh_duoi.dat_bai(track)
+        self.sidebar.dat_bai_dang_phat(track)
         self.danh_sach.dat_bai_dang_phat(track.id if track else None)
+
+    def _cap_nhat_tieu_de_trang(self, thong_ke: str = "") -> None:
+        self.nhan_tieu_de_trang.setText(TIEU_DE_MUC.get(self.muc_hien_tai, "Mousike"))
+        self.nhan_thong_ke_trang.setText(thong_ke)
 
     def doi_muc(self, ten: str) -> None:
         self.muc_hien_tai = ten
@@ -237,6 +307,9 @@ class MainWindow(QMainWindow):
         # noi no khong lam gi ca - chi bi lam mo di.
         self.o_tim.setVisible(ten in ("tat_ca", "gan_day"))
         self.nut_them.setVisible(ten not in ("tim", "cai_dat"))
+        self._cap_nhat_tieu_de_trang("")
+        if ten == "dang_tai":
+            self.nap_lai_hang_doi()
         self.nap_lai_danh_sach()
 
     def loi_xac_nhan_xoa(self, ids: list) -> str:
@@ -291,6 +364,7 @@ class MainWindow(QMainWindow):
         self.playback.queue.xoa_theo_ids(id_tap)
         if xoa_dang_phat:
             self.thanh_duoi.dat_bai(self.playback.queue.current)
+            self.sidebar.dat_bai_dang_phat(self.playback.queue.current)
 
         self.nap_lai_danh_sach()
         self.trang_tim.lam_moi_da_co()
@@ -321,13 +395,20 @@ class MainWindow(QMainWindow):
         return self.library.search(chu) if chu else self.library.all_tracks()
 
     def nap_lai_danh_sach(self) -> None:
-        if self.muc_hien_tai in ("dang_tai", "tim"):
+        if self.muc_hien_tai in ("dang_tai", "tim", "cai_dat"):
             return
         tracks = self._tracks_hien_tai()
         self.danh_sach.dat_tracks(tracks)
         dang = self.playback.queue.current
         self.danh_sach.dat_bai_dang_phat(dang.id if dang else None)
         self._cap_nhat_rong(len(tracks), self.o_tim.text().strip())
+        if tracks:
+            tong_giay = sum(t.duration_sec for t in tracks)
+            self._cap_nhat_tieu_de_trang(
+                f"{len(tracks)} bài · {_dinh_dang_tong_thoi_luong(tong_giay)}"
+            )
+        else:
+            self._cap_nhat_tieu_de_trang("")
 
     def _cap_nhat_rong(self, so_bai: int, chu_loc: str) -> None:
         if so_bai:
@@ -423,7 +504,22 @@ class MainWindow(QMainWindow):
         manager = getattr(self, "download_manager", None)
         if manager is None:
             return
-        self.bang_tai.dat_muc(manager.queue_store.tat_ca())
+        from musicplayer.queue_store import TrangThai
+
+        muc = manager.queue_store.tat_ca()
+        self.bang_tai.dat_muc(muc)
+        so_dang_tai = sum(
+            1 for m in muc if m.status in (TrangThai.CHO, TrangThai.DANG_TAI)
+        )
+        so_loi = sum(1 for m in muc if m.status == TrangThai.THAT_BAI)
+        self.sidebar.dat_badge_tai(so_dang_tai, so_loi)
+        if self.muc_hien_tai == "dang_tai":
+            phan = []
+            if so_dang_tai:
+                phan.append(f"{so_dang_tai} đang tải/chờ")
+            if so_loi:
+                phan.append(f"{so_loi} thất bại")
+            self._cap_nhat_tieu_de_trang(" · ".join(phan))
 
     def _on_them_nhac(self) -> None:
         manager = getattr(self, "download_manager", None)

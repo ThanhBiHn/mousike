@@ -342,3 +342,31 @@ def test_don_thu_vien_co_thay_doi_thi_phat_thu_vien_doi(cua_so, library, qtbot):
     # Xoa file cua bai dau tien de Don thu vien xoa ban ghi mo coi
     with qtbot.waitSignal(cua_so.thu_vien_doi, timeout=1000):
         cua_so.trang_cai_dat.nut_don.click()
+
+
+def test_tieu_de_trang_va_thong_ke_cap_nhat_theo_muc(cua_so):
+    cua_so.show()
+    assert cua_so.nhan_tieu_de_trang.text() == "Tất cả bài hát"
+    assert "3 bài" in cua_so.nhan_thong_ke_trang.text()
+
+    cua_so.doi_muc("cai_dat")
+    assert cua_so.nhan_tieu_de_trang.text() == "Cài đặt"
+    assert cua_so.nhan_thong_ke_trang.text() == ""
+
+
+def test_o_loc_co_nut_xoa_nhanh(cua_so):
+    assert cua_so.o_tim.isClearButtonEnabled() is True
+
+
+def test_doi_bai_cap_nhat_goc_dang_phat_tren_sidebar(cua_so):
+    cua_so.show()
+    cua_so.playback.play_index(1)
+    assert cua_so.sidebar.the_dang_phat.isVisible()
+    assert "Bai 1" in cua_so.sidebar.ten_the.text()
+
+
+def test_win_chrome_doi_hex_sang_colorref():
+    from musicplayer.ui.win_chrome import _hex_sang_colorref
+
+    # #112233 -> BGR = 0x332211
+    assert _hex_sang_colorref("#112233") == 0x332211

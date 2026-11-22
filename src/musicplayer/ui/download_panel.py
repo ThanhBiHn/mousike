@@ -2,7 +2,6 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QListView,
-    QPushButton,
     QStackedWidget,
     QStyle,
     QStyledItemDelegate,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from musicplayer.queue_store import MucHangDoi, TrangThai
 from musicplayer.ui.empty_state import TrangThaiRong
+from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
 
@@ -153,8 +153,8 @@ class DownloadPanel(QWidget):
         # Nut dat o duoi, tac dong len dong dang chon - khong phai moi dong mot
         # nut. Nut nhung trong tung dong cua QListView rat phien khi ve lai, va
         # cach chon-roi-bam da dung o trang Tim nhac nen nguoi dung quen roi.
-        self.nut_thu_lai = QPushButton("Thử lại")
-        self.nut_xoa = QPushButton("Xoá khỏi danh sách")
+        self.nut_thu_lai = NutCoPhanHoi("Thử lại")
+        self.nut_xoa = NutCoPhanHoi("Xoá khỏi danh sách")
         for nut in (self.nut_thu_lai, self.nut_xoa):
             nut.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_thu_lai.clicked.connect(self._on_thu_lai)

@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListView,
-    QPushButton,
     QStackedWidget,
     QStyle,
     QStyledItemDelegate,
@@ -26,6 +25,7 @@ from musicplayer.config import load_config
 from musicplayer.library import Library
 from musicplayer.paths import duong_deno, duong_ffmpeg
 from musicplayer.ui.empty_state import TrangThaiRong
+from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
 from musicplayer.url_parse import url_danh_sach_tu_text
@@ -202,8 +202,9 @@ class SearchPage(QWidget):
 
         self.o_tim = QLineEdit()
         self.o_tim.setPlaceholderText("Tên bài hát hoặc link playlist...")
+        self.o_tim.setClearButtonEnabled(True)
         self.o_tim.returnPressed.connect(self._on_tim)
-        self.nut_tim = QPushButton("Tìm")
+        self.nut_tim = NutCoPhanHoi("Tìm")
         self.nut_tim.setObjectName("nut_chinh")
         self.nut_tim.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_tim.clicked.connect(self._on_tim)
@@ -235,13 +236,13 @@ class SearchPage(QWidget):
         self.chong.addWidget(self.rong)
         self.chong.setCurrentWidget(self.rong)
 
-        self.nut_tai = QPushButton("Xếp vào hàng đợi")
+        self.nut_tai = NutCoPhanHoi("Xếp vào hàng đợi")
         self.nut_tai.setObjectName("nut_chinh")
         self.nut_tai.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_tai.setEnabled(False)
         self.nut_tai.clicked.connect(self._on_tai)
 
-        self.nut_chon_chua_co = QPushButton("Chọn mới")
+        self.nut_chon_chua_co = NutCoPhanHoi("Chọn mới")
         self.nut_chon_chua_co.setCursor(Qt.CursorShape.PointingHandCursor)
         self.nut_chon_chua_co.clicked.connect(self._chon_tat_ca_chua_co)
 

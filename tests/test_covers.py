@@ -28,3 +28,13 @@ def test_bo_nho_dem_anh_bia_gioi_han_lru(qapp, tmp_path):
     assert ("a.png", 44) in cache._dem
     assert ("c.png", 44) in cache._dem
     assert ("b.png", 44) not in cache._dem
+
+
+def test_lay_bo_goc_dung_kich_thuoc_va_co_goc_trong_suot(qapp, tmp_path):
+    _ghi_anh(tmp_path, "bia.png")
+    cache = BoNhoDemAnhBia(tmp_path)
+    pm = cache.lay_bo_goc("bia.png", 160, 90, ban_kinh=8.0)
+    assert pm is not None
+    assert pm.width() == 160 and pm.height() == 90
+    # Goc tren-trai (0, 0) phai trong suot do da bo goc
+    assert pm.toImage().pixelColor(0, 0).alpha() == 0
