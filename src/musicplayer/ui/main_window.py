@@ -1022,6 +1022,7 @@ class MainWindow(QMainWindow):
 
     def dat_download_manager(self, manager) -> None:
         self.download_manager = manager
+        self.trang_tim.dat_xep_hang(manager.them, manager.them_nhieu)
         manager.hang_doi_doi.connect(self.nap_lai_hang_doi)
         manager.tien_trinh.connect(self.bang_tai.dat_tien_trinh)
         self.bang_tai.yeu_cau_thu_lai.connect(manager.thu_lai)

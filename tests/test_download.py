@@ -13,6 +13,7 @@ def test_tuy_chon_ydl_co_client_va_ffmpeg(tmp_path):
     assert opts["extractor_args"]["youtube"]["player_client"] == ["web_safari"]
     assert str(tmp_path / "ffmpeg") == opts["ffmpeg_location"]
     assert "bestaudio" in opts["format"]
+    assert "ejs:github" in opts["remote_components"]
 
 
 @pytest.mark.parametrize(

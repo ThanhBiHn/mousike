@@ -28,7 +28,12 @@ def mo_ta_trang_thai(muc: MucHangDoi, phan_tram: int | None = None) -> str:
     elif muc.status == TrangThai.DANG_TAI:
         chinh = f"đang tải {phan_tram}%" if phan_tram is not None else "đang tải"
     elif muc.status == TrangThai.THAT_BAI:
-        chinh = f"thất bại: {muc.error_code or 'không rõ'}"
+        ma = muc.error_code or "không rõ"
+        if ma in ("unknown", "khong_ro") and muc.error_message:
+            tom_tat = muc.error_message.strip().splitlines()[-1][:68]
+            chinh = f"thất bại: {tom_tat}"
+        else:
+            chinh = f"thất bại: {ma}"
     else:
         chinh = "xong"
 
@@ -69,6 +74,8 @@ class _ModelHangDoi(QAbstractListModel):
             return muc
         if role == VAI_TRO_PHAN_TRAM:
             return self._phan_tram.get(muc.id)
+        if role == Qt.ItemDataRole.ToolTipRole and muc.error_message:
+            return f"{muc.error_code or 'lỗi'}: {muc.error_message}"
         if role == Qt.ItemDataRole.DisplayRole:
             return f"{ten_hien_thi(muc)} — {mo_ta_trang_thai(muc, self._phan_tram.get(muc.id))}"
         return None

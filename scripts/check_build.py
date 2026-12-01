@@ -105,6 +105,7 @@ def main() -> int:
         co_file("manifest.json", "Extension Chrome"),
         # Manh de roi nhat: namespace package, hong im lang neu thieu.
         co_file("getpot_wpc.py", "Plugin PO Token"),
+        co_file("yt.solver.core.min.js", "Bo giai ma JS YouTube (yt-dlp-ejs)"),
         co_file("QtMultimedia.pyd", "Qt Multimedia"),
         khong_lot_du_lieu_rieng(),
         co_cho_portable(),
@@ -117,6 +118,7 @@ def main() -> int:
     ket_qua += [
         co_mo_dun(mo_dun, "musicplayer.cli", "Ma nguon app"),
         co_mo_dun(mo_dun, "yt_dlp.YoutubeDL", "yt-dlp"),
+        co_mo_dun(mo_dun, "yt_dlp_ejs.yt.solver", "yt-dlp-ejs"),
         co_mo_dun(mo_dun, "nodriver.cdp.network", "nodriver (ban va encoding)"),
     ]
 

@@ -124,6 +124,9 @@ def build_ydl_opts(
         "outtmpl": str(outtmpl),
         "ffmpeg_location": str(ffmpeg_dir),
         "js_runtimes": runtimes,
+        # Cho phep yt-dlp tu tai solver JS moi tu GitHub khi ban yt_dlp_ejs kem
+        # theo cu hon ban yt-dlp vua duoc tu cap nhat.
+        "remote_components": ["ejs:github"],
         "progress_hooks": list(progress_hooks or []),
         "writethumbnail": True,
         "quiet": True,

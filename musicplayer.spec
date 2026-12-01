@@ -14,6 +14,8 @@ GOC = Path(SPECPATH)
 # ca hai duong (hiddenimports va datas) roi van phai kiem file co mat sau build.
 plugin_modules = collect_submodules("yt_dlp_plugins")
 plugin_data = collect_data_files("yt_dlp_plugins", include_py_files=True)
+ejs_modules = collect_submodules("yt_dlp_ejs")
+ejs_data = collect_data_files("yt_dlp_ejs")
 
 du_lieu = [
     (str(GOC / "ffmpeg" / "ffmpeg.exe"), "ffmpeg"),
@@ -26,10 +28,11 @@ du_lieu = [
     # File tao loi tat. PyInstaller do datas vao _internal, nen build.py chep
     # no ra canh exe sau khi build - de canh exe thi nguoi dung moi thay.
     (str(GOC / "Tao loi tat.bat"), "."),
-] + plugin_data
+] + plugin_data + ejs_data
 
-an_import = plugin_modules + [
+an_import = plugin_modules + ejs_modules + [
     "yt_dlp_plugins.extractor.getpot_wpc",
+    "yt_dlp_ejs.yt.solver",
     "nodriver",
 ]
 
