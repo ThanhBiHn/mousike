@@ -105,7 +105,7 @@ def main() -> int:
         co_file("manifest.json", "Extension Chrome"),
         # Manh de roi nhat: namespace package, hong im lang neu thieu.
         co_file("getpot_wpc.py", "Plugin PO Token"),
-        co_file("yt.solver.core.min.js", "Bo giai ma JS YouTube (yt-dlp-ejs)"),
+        co_file("core.min.js", "Bo giai ma JS YouTube (yt-dlp-ejs)"),
         co_file("QtMultimedia.pyd", "Qt Multimedia"),
         khong_lot_du_lieu_rieng(),
         co_cho_portable(),
