@@ -1,28 +1,16 @@
-"""Mot cach ve dong, dung chung cho ba man hinh.
+"""Mot cach ve dong dung chung cho danh sach bai, hang doi tai, tim nhac va hang doi phat."""
 
-Truoc ban nay moi man hinh ve mot kieu: danh sach bai co delegate tu ve, con
-hang doi tai va tim nhac dung QListWidget tho co vien hop. Ba cai dat canh
-nhau khong ra mot san pham.
-
-Ham nay khong biet Track, MucHangDoi hay SearchResult la gi - moi man hinh tu
-doi du lieu cua minh thanh DuLieuDong. Nho vay ba kieu du lieu khac han nhau
-van dung chung mot cach ve, ma khong phai ep cai nay vao khuon cai kia.
-"""
-
-import math
 from dataclasses import dataclass
 
 from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 
-from musicplayer.ui.theme import CO_CHU, MAU, SO_DO
+from musicplayer.ui.theme import CO_CHU, MAU, SO_DO, la_nen_sang
+from musicplayer.ui.vector_icons import ve_icon_vector
 
-# Chieu cao ba cot chi bao "dang phat", theo ti le. Trung mo-tip cua logo.
-TI_LE_COT_PHAT = (0.5, 0.9, 0.35)
-
-RONG_CHU_PHAI = 64
+RONG_CHU_PHAI = 58
 RONG_CHI_BAO = 24
-RONG_SAO = 20
+RONG_NUT_HOVER = 28
 
 
 @dataclass
@@ -33,45 +21,90 @@ class DuLieuDong:
     bia: QPixmap | None = None
     chu_dau: str = "?"
     dang_phat: bool = False
+    tam_dung: bool = False
     yeu_thich: bool = False
     phan_tram: int | None = None
     mau_chu_phai: str = "chu_mo"
     mau_phu: str = "chu_vua"
+    hien_nut_hover: bool = False
 
 
 def _font(co_khoa: str, dam: bool = False, so_deu: bool = False) -> QFont:
     f = QFont("Segoe UI")
-    # Dung pixel thay vi point de khop thang chu px trong style.py tren moi DPI.
-    f.setPixelSize(CO_CHU[co_khoa] + 1)
+    f.setStyleHint(QFont.StyleHint.SansSerif)
+    f.setPixelSize(CO_CHU[co_khoa])
     f.setWeight(QFont.Weight.DemiBold if dam else QFont.Weight.Normal)
-    if so_deu:
-        f.setStyleHint(QFont.StyleHint.Monospace)
     return f
 
 
+def vung_nut_menu(o: QRect, co_chu_phai: bool = True) -> QRect:
+    """Vung bam nut menu (ba cham) khi re chuot tren dong danh sach."""
+    phai = o.right() - SO_DO["le"] - (RONG_CHU_PHAI if co_chu_phai else 0)
+    return QRect(phai - RONG_NUT_HOVER, o.top() + (o.height() - 28) // 2, 26, 28)
+
+
+def vung_nut_tim(o: QRect, co_chu_phai: bool = True) -> QRect:
+    """Vung bam nut Yeu thich (trai tim) khi re chuot tren dong danh sach."""
+    menu_r = vung_nut_menu(o, co_chu_phai=co_chu_phai)
+    return QRect(menu_r.left() - RONG_NUT_HOVER, menu_r.top(), 26, 28)
+
+
 def _ve_nen(
-    painter: QPainter, o: QRect, di_qua: bool, dang_chon: bool, dang_phat: bool = False
+    painter: QPainter,
+    o: QRect,
+    di_qua: bool,
+    dang_chon: bool,
+    dang_phat: bool = False,
+    co_focus: bool = False,
+    nen_kinh: bool = False,
 ) -> None:
-    if di_qua or dang_chon:
-        mau = MAU["nen_chon"] if dang_chon else MAU["nen_noi"]
+    if di_qua or dang_chon or (nen_kinh and dang_phat):
+        if nen_kinh:
+            mau_obj = QColor(
+                255,
+                255,
+                255,
+                46 if (dang_chon or dang_phat) else 24,
+            )
+        elif la_nen_sang():
+            mau_obj = QColor(16, 15, 24, 26 if dang_chon else 14)
+        else:
+            mau_obj = QColor(255, 255, 255, 34 if dang_chon else 18)
         duong = QPainterPath()
         duong.addRoundedRect(
             QRectF(o.adjusted(4, 2, -4, -2)), SO_DO["bo_goc"], SO_DO["bo_goc"]
         )
-        painter.fillPath(duong, QColor(mau))
+        painter.fillPath(duong, mau_obj)
+    if co_focus:
+        painter.save()
+        painter.setPen(QPen(QColor(MAU["nhan"]), 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(
+            QRectF(o.adjusted(5, 3, -5, -3)), SO_DO["bo_goc"], SO_DO["bo_goc"]
+        )
+        painter.restore()
     if dang_phat:
-        # Vach nhan nhe o mep trai giup mat nhan ra ngay bai dang phat khi cuon.
         painter.save()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(MAU["nhan"])))
+        painter.setBrush(
+            QBrush(QColor(255, 255, 255, 235) if nen_kinh else QColor(MAU["nhan"]))
+        )
         painter.drawRoundedRect(
-            QRectF(o.left() + 6, o.top() + 16, 3, o.height() - 32), 1.5, 1.5
+            QRectF(o.left() + 6, o.top() + 12, 2.5, max(12, o.height() - 24)),
+            1.25,
+            1.25,
         )
         painter.restore()
 
 
-def _ve_bia(painter: QPainter, o: QRect, du_lieu: DuLieuDong) -> QRect:
-    cd = SO_DO["bia_nho"]
+def _ve_bia(
+    painter: QPainter,
+    o: QRect,
+    du_lieu: DuLieuDong,
+    di_qua: bool = False,
+    co_bia: int | None = None,
+) -> QRect:
+    cd = co_bia if co_bia is not None else SO_DO["bia_nho"]
     bia_o = QRect(o.left() + SO_DO["le"] + 4, o.top() + (o.height() - cd) // 2, cd, cd)
     duong = QPainterPath()
     duong.addRoundedRect(QRectF(bia_o), SO_DO["bo_goc_bia"], SO_DO["bo_goc_bia"])
@@ -94,44 +127,31 @@ def _ve_bia(painter: QPainter, o: QRect, du_lieu: DuLieuDong) -> QRect:
             SO_DO["bo_goc_bia"],
             SO_DO["bo_goc_bia"],
         )
+    if di_qua:
+        painter.setClipPath(duong)
+        painter.fillRect(bia_o, QColor(8, 8, 14, 150))
+        ve_icon_vector(
+            painter,
+            "pause" if (du_lieu.dang_phat and not du_lieu.tam_dung) else "play",
+            QRectF(bia_o),
+            QColor(255, 255, 255, 240),
+            co=max(12.0, cd * 0.4),
+        )
     painter.restore()
     return bia_o
 
 
-def _ve_chi_bao_phat(
-    painter: QPainter, x: int, giua_y: int, pha_song: float = 0.0
+def _ve_chi_bao_phat_tinh(
+    painter: QPainter, x: int, giua_y: int, tam_dung: bool = False
 ) -> None:
-    painter.save()
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(QColor(MAU["nhan"])))
-    for i, ti_le in enumerate(TI_LE_COT_PHAT):
-        if pha_song:
-            # Dao dong nhe quanh ti le goc khi nhac dang chay.
-            ti_le = 0.30 + 0.65 * (0.5 + 0.5 * math.sin(pha_song + i * 1.45))
-        cao = 16 * ti_le
-        painter.drawRoundedRect(QRectF(x + i * 5, giua_y - cao / 2, 3, cao), 1.5, 1.5)
-    painter.restore()
-
-
-def _ve_sao_yeu_thich(painter: QPainter, cx: float, cy: float) -> None:
-    """Ve ngoi sao 5 canh vector bang QPainter (khong le thuoc font)."""
-    painter.save()
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(QColor(MAU["nhan"])))
-    duong = QPainterPath()
-    r_ngoai, r_trong = 5.4, 2.35
-    for i in range(10):
-        goc = -math.pi / 2 + i * math.pi / 5
-        r = r_ngoai if i % 2 == 0 else r_trong
-        px = cx + r * math.cos(goc)
-        py = cy + r * math.sin(goc)
-        if i == 0:
-            duong.moveTo(px, py)
-        else:
-            duong.lineTo(px, py)
-    duong.closeSubpath()
-    painter.drawPath(duong)
-    painter.restore()
+    """Chi bao trang thai dang phat trung thuc (tinh, khong song sin gia)."""
+    ve_icon_vector(
+        painter,
+        "play" if tam_dung else "pause",
+        QRectF(float(x), float(giua_y - 9), 18.0, 18.0),
+        QColor(MAU["nhan"]),
+        co=11.0,
+    )
 
 
 def ve_dong(
@@ -141,30 +161,35 @@ def ve_dong(
     di_qua: bool = False,
     dang_chon: bool = False,
     pha_song: float = 0.0,
+    co_focus: bool = False,
 ) -> None:
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
-    _ve_nen(painter, o, di_qua, dang_chon, du_lieu.dang_phat)
-    bia_o = _ve_bia(painter, o, du_lieu)
+    _ve_nen(painter, o, di_qua, dang_chon, du_lieu.dang_phat, co_focus=co_focus)
+    bia_o = _ve_bia(painter, o, du_lieu, di_qua=di_qua)
 
-    rong_phai = RONG_CHU_PHAI if du_lieu.chu_phai else 0
-    rong_chi_bao = RONG_CHI_BAO if du_lieu.dang_phat else 0
-    rong_sao = RONG_SAO if du_lieu.yeu_thich else 0
+    co_phai = bool(du_lieu.chu_phai)
+    rong_phai = RONG_CHU_PHAI if co_phai else 0
+    hien_hover = du_lieu.hien_nut_hover and di_qua
+    rong_hanh_dong = (
+        RONG_NUT_HOVER * 2
+        if hien_hover
+        else ((RONG_CHI_BAO if du_lieu.dang_phat else 0) + (20 if du_lieu.yeu_thich else 0))
+    )
+
     trai = bia_o.right() + SO_DO["le"]
-    phai = o.right() - SO_DO["le"] - rong_phai - rong_chi_bao - rong_sao
-    # Cua so thu hep het co thi phai co the nam ben trai trai. Khong duoc de
-    # ra be rong am.
+    phai = o.right() - SO_DO["le"] - rong_phai - rong_hanh_dong
     rong_chu = max(0, phai - trai)
 
     co_thanh = du_lieu.phan_tram is not None
-    dinh_ten = o.top() + (10 if co_thanh else 12)
+    dinh_ten = o.top() + (5 if co_thanh else 8)
 
     painter.setFont(_font("vua", True))
     painter.setPen(QColor(MAU["nhan"] if du_lieu.dang_phat else MAU["chu"]))
     painter.drawText(
-        QRect(trai, dinh_ten, rong_chu, 20),
+        QRect(trai, dinh_ten, rong_chu, 21),
         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
         painter.fontMetrics().elidedText(
             du_lieu.ten, Qt.TextElideMode.ElideRight, rong_chu
@@ -174,7 +199,7 @@ def ve_dong(
     painter.setFont(_font("nho"))
     painter.setPen(QColor(MAU[du_lieu.mau_phu]))
     painter.drawText(
-        QRect(trai, dinh_ten + 19, rong_chu, 18),
+        QRect(trai, dinh_ten + 22, rong_chu, 18),
         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
         painter.fontMetrics().elidedText(
             du_lieu.phu, Qt.TextElideMode.ElideRight, rong_chu
@@ -182,7 +207,7 @@ def ve_dong(
     )
 
     if co_thanh:
-        thanh_y = dinh_ten + 40
+        thanh_y = dinh_ten + 42
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(MAU["nen_chon"])))
         painter.drawRoundedRect(QRectF(trai, thanh_y, rong_chu, 3), 1.5, 1.5)
@@ -191,17 +216,113 @@ def ve_dong(
             painter.setBrush(QBrush(QColor(MAU["nhan"])))
             painter.drawRoundedRect(QRectF(trai, thanh_y, rong_xong, 3), 1.5, 1.5)
 
-    x_hien_tai = phai
-    if du_lieu.yeu_thich:
-        _ve_sao_yeu_thich(painter, x_hien_tai + RONG_SAO / 2.0, float(o.center().y()))
-        x_hien_tai += RONG_SAO
+    if hien_hover:
+        o_tim = vung_nut_tim(o, co_chu_phai=co_phai)
+        o_menu = vung_nut_menu(o, co_chu_phai=co_phai)
+        ve_icon_vector(
+            painter,
+            "tim_day" if du_lieu.yeu_thich else "tim",
+            QRectF(o_tim),
+            QColor(MAU["nhan"] if du_lieu.yeu_thich else MAU["chu_vua"]),
+            co=13.5,
+        )
+        ve_icon_vector(
+            painter,
+            "ba_cham",
+            QRectF(o_menu),
+            QColor(MAU["chu_vua"]),
+            co=13.5,
+        )
+    else:
+        x_hien_tai = phai
+        if du_lieu.yeu_thich:
+            ve_icon_vector(
+                painter,
+                "tim_day",
+                QRectF(x_hien_tai, o.center().y() - 9, 18.0, 18.0),
+                QColor(MAU["nhan"]),
+                co=11.5,
+            )
+            x_hien_tai += 20
+        if du_lieu.dang_phat:
+            _ve_chi_bao_phat_tinh(painter, x_hien_tai + 3, o.center().y(), du_lieu.tam_dung)
 
-    if du_lieu.dang_phat:
-        _ve_chi_bao_phat(painter, x_hien_tai + 4, o.center().y(), pha_song)
+    if co_phai:
+        painter.setFont(_font("nho", so_deu=True))
+        painter.setPen(QColor(MAU[du_lieu.mau_chu_phai]))
+        painter.drawText(
+            QRect(o.right() - SO_DO["le"] - rong_phai, o.top(), rong_phai, o.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+            du_lieu.chu_phai,
+        )
+
+    painter.restore()
+
+
+def ve_dong_gon(
+    painter: QPainter,
+    o: QRect,
+    du_lieu: DuLieuDong,
+    di_qua: bool = False,
+    dang_chon: bool = False,
+    co_focus: bool = False,
+    nen_kinh: bool = False,
+    co_bia: int = 32,
+) -> None:
+    """Phien ban gon (44-50px) dung cho hang doi phat (Up Next) va che do kinh."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+
+    _ve_nen(
+        painter,
+        o,
+        di_qua,
+        dang_chon,
+        du_lieu.dang_phat,
+        co_focus=co_focus,
+        nen_kinh=nen_kinh,
+    )
+    bia_o = _ve_bia(painter, o, du_lieu, di_qua=di_qua, co_bia=co_bia)
+
+    rong_phai = 46 if du_lieu.chu_phai else 0
+    trai = bia_o.right() + 10
+    phai = o.right() - SO_DO["le"] - rong_phai
+    rong_chu = max(0, phai - trai)
+
+    dinh = o.top() + max(4, (o.height() - 36) // 2)
+    painter.setFont(_font("thuong", True))
+    if nen_kinh:
+        mau_ten = QColor(255, 255, 255, 255 if du_lieu.dang_phat else 235)
+        mau_phu = QColor(255, 255, 255, 185 if du_lieu.dang_phat else 155)
+        mau_gio = QColor(255, 255, 255, 165)
+    else:
+        mau_ten = QColor(MAU["nhan"] if du_lieu.dang_phat else MAU["chu"])
+        mau_phu = QColor(MAU[du_lieu.mau_phu])
+        mau_gio = QColor(MAU[du_lieu.mau_chu_phai])
+
+    painter.setPen(mau_ten)
+    painter.drawText(
+        QRect(trai, dinh, rong_chu, 19),
+        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+        painter.fontMetrics().elidedText(
+            du_lieu.ten, Qt.TextElideMode.ElideRight, rong_chu
+        ),
+    )
+
+    painter.setFont(_font("nho"))
+    painter.setPen(mau_phu)
+    painter.drawText(
+        QRect(trai, dinh + 19, rong_chu, 16),
+        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+        painter.fontMetrics().elidedText(
+            du_lieu.phu, Qt.TextElideMode.ElideRight, rong_chu
+        ),
+    )
 
     if du_lieu.chu_phai:
         painter.setFont(_font("nho", so_deu=True))
-        painter.setPen(QColor(MAU[du_lieu.mau_chu_phai]))
+        painter.setPen(mau_gio)
         painter.drawText(
             QRect(o.right() - SO_DO["le"] - rong_phai, o.top(), rong_phai, o.height()),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,

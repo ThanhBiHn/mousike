@@ -163,7 +163,7 @@ def test_main_window_playlist_va_tieu_de_dong_va_hen_gio(qtbot, tmp_path):
     win.chon_playlist(pl.id)
     assert win.danh_sach.model().rowCount() == 1
     assert win.nhan_tieu_de_trang.text() == "Code đêm"
-    assert win.nut_playlist.isChecked() is True
+    assert win.sidebar._nut_playlist[pl.id].isChecked() is True
 
     # Phat nhac -> tieu de cua so hien ten bai
     pb.play_tracks(tracks, 0)

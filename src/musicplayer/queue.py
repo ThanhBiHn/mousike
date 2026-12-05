@@ -244,6 +244,41 @@ class Queue:
                 return True
         return False
 
+    def danh_sach_hang_doi(self) -> list[tuple[int, Track]]:
+        """Tra ve danh sach (vi_tri_trong_hang, Track) theo dung thu tu sap phat."""
+        return [(i, self._tracks[idx]) for i, idx in enumerate(self._order)]
+
+    def vi_tri_hien_tai(self) -> int:
+        return self._pos
+
+    def nhay_toi_vi_tri_hang(self, vi_tri: int) -> Track | None:
+        if not self._tracks or not 0 <= vi_tri < len(self._order):
+            return None
+        self._pos = vi_tri
+        return self.current
+
+    def di_chuyen_trong_hang(self, tu_vi_tri: int, toi_vi_tri: int) -> bool:
+        """Doi vi tri mot muc trong thu tu phat hien tai, giu dung bai dang phat."""
+        n = len(self._order)
+        if not (0 <= tu_vi_tri < n and 0 <= toi_vi_tri < n) or tu_vi_tri == toi_vi_tri:
+            return False
+        dang_nghe_idx = self._order[self._pos] if 0 <= self._pos < n else None
+        muc = self._order.pop(tu_vi_tri)
+        self._order.insert(toi_vi_tri, muc)
+        if dang_nghe_idx is not None:
+            self._pos = self._order.index(dang_nghe_idx)
+        return True
+
+    def go_khoi_hang(self, vi_tri: int) -> bool:
+        """Go mot muc khoi hang doi sap phat (khong go bai dang phat)."""
+        n = len(self._order)
+        if not 0 <= vi_tri < n or vi_tri == self._pos:
+            return False
+        self._order.pop(vi_tri)
+        if vi_tri < self._pos:
+            self._pos -= 1
+        return True
+
     def advance_on_finish(self) -> Track | None:
         """Bai hat tu phat het."""
         if not self._tracks:

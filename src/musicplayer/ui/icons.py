@@ -62,9 +62,11 @@ def co_font_icon() -> bool:
     global _CO_FONT_CACHE
     if _CO_FONT_CACHE is not None:
         return _CO_FONT_CACHE
+    # PySide6 6.11 co the loi/crash neu goi QFontDatabase.families() khi chua co QApplication.
+    if QCoreApplication.instance() is None:
+        return False
     ket_qua = FONT_ICON in QFontDatabase.families()
-    if QCoreApplication.instance() is not None:
-        _CO_FONT_CACHE = ket_qua
+    _CO_FONT_CACHE = ket_qua
     return ket_qua
 
 

@@ -1,14 +1,4 @@
-"""Thanh dieu khien noi nho gon (Mini Overlay) o goc duoi-phai khi thu gon app.
-
-Thiet ke theo triet ly Apple Music / Emil Kowalski:
-- Nen la chinh anh bia bai hat duoc lam mo (Gaussian blur) phu lop kinh toi
-  gradient, giup moi bai hat mang bau khong khi mau sac rieng nhung chu va
-  nut bam van dat tuong phan cao tren ca nen sang lan nen toi.
-- Bo goc dong tam: the ngoai 18px, le 10px -> anh bia sac net 56x56 bo 8px.
-- Day du thao tac nhanh: Doi bai (truoc/sau), Phat/Dung, Am luong (thanh truot
-  + cuon chuot), thanh tien trinh sieu manh om sat day the, keo di chuyen duoc
-  va bam dup de mo lai cua so chinh.
-"""
+"""Thanh dieu khien noi nho gon (Mini Overlay) kieu dai ngang toi gian giong ytm-rs."""
 
 import math
 
@@ -43,61 +33,75 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from musicplayer.ui.covers import BoNhoDemAnhBia
+from musicplayer.ui.ambient_canvas import _tao_nen_bia_mo_song, ve_nen_dong_len_buffer
+from musicplayer.ui.covers import BoNhoDemAnhBia, bang_mau_anh_bia
 from musicplayer.ui.motion import (
     THOI_LUONG_TRANG_THAI_MS,
     NutCoPhanHoi,
     ThanhTruotMuot,
     _tron_mau,
     duong_cong_ease_out,
+    thoi_luong_ms,
 )
 from musicplayer.ui.theme import MAU
 from musicplayer.ui.vector_icons import ve_icon_vector
 
-# Kich thuoc the noi + vung dem bong do trong suot xung quanh.
-RONG_THE = 336
-CAO_THE = 84
-LE_BONG = 12
-BO_GOC_THE = 18.0
-CO_BIA = 58
-BO_GOC_BIA = 9.0
+RONG_THE = 360
+CAO_THE = 96
+LE_BONG = 10
+BO_GOC_THE = 14.0
+CO_BIA = 72
+BO_GOC_BIA = 8.0
 LE_GOC_MAN_HINH_X = 14
 LE_GOC_MAN_HINH_Y = 12
 
 
 def _lam_mo_nen_anh_bia(pm: QPixmap, rong: int, cao: int) -> QPixmap:
-    """Tao nen mo (Gaussian blur) tu anh bia de phu kin the noi."""
-    # Phong to phu kin khung (KeepAspectRatioByExpanding) roi cat giua.
+    """Tao nen mo (Gaussian blur) toi uu hieu nang bang bo dem thu nho."""
+    rong = max(16, int(rong))
+    cao = max(16, int(cao))
+    w_nho = min(rong, 240)
+    h_nho = max(16, int(round(w_nho * cao / max(1, rong))))
+    pad = 14
+
     phong = pm.scaled(
-        rong + 32,
-        cao + 32,
+        w_nho + 2 * pad,
+        h_nho + 2 * pad,
         Qt.AspectRatioMode.KeepAspectRatioByExpanding,
         Qt.TransformationMode.SmoothTransformation,
     )
-    x0 = max(0, (phong.width() - (rong + 32)) // 2)
-    y0 = max(0, (phong.height() - (cao + 32)) // 2)
-    cat = phong.copy(x0, y0, rong + 32, cao + 32)
+    x0 = max(0, (phong.width() - (w_nho + 2 * pad)) // 2)
+    y0 = max(0, (phong.height() - (h_nho + 2 * pad)) // 2)
+    cat = phong.copy(x0, y0, w_nho + 2 * pad, h_nho + 2 * pad)
 
     canh = QGraphicsScene()
     muc = QGraphicsPixmapItem(cat)
     mo = QGraphicsBlurEffect()
-    mo.setBlurRadius(26.0)
-    mo.setBlurHints(QGraphicsBlurEffect.BlurHint.QualityHint)
+    mo.setBlurRadius(20.0)
+    mo.setBlurHints(QGraphicsBlurEffect.BlurHint.PerformanceHint)
     muc.setGraphicsEffect(mo)
     canh.addItem(muc)
 
-    ket_qua = QPixmap(rong, cao)
-    ket_qua.fill(QColor(MAU["nen_phu"]))
-    p = QPainter(ket_qua)
+    nho_mo = QPixmap(w_nho, h_nho)
+    nho_mo.fill(QColor(MAU["nen_phu"]))
+    p = QPainter(nho_mo)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     canh.render(
         p,
-        QRectF(0, 0, rong, cao),
-        QRectF(16, 16, rong, cao),
+        QRectF(0, 0, w_nho, h_nho),
+        QRectF(pad, pad, w_nho, h_nho),
     )
     p.end()
-    return ket_qua
+
+    if w_nho == rong and h_nho == cao:
+        return nho_mo
+    return nho_mo.scaled(
+        rong,
+        cao,
+        Qt.AspectRatioMode.IgnoreAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
 
 
 def _bia_mac_dinh(canh: int, chu: str = "") -> QPixmap:
@@ -119,7 +123,7 @@ def _bia_mac_dinh(canh: int, chu: str = "") -> QPixmap:
     )
     p.setPen(QColor(MAU["nhan_sang"]))
     f = QFont("Segoe UI")
-    f.setPixelSize(20)
+    f.setPixelSize(22)
     f.setWeight(QFont.Weight.DemiBold)
     p.setFont(f)
     p.drawText(
@@ -132,52 +136,27 @@ def _bia_mac_dinh(canh: int, chu: str = "") -> QPixmap:
 
 
 class _AnhBiaOverlay(QLabel):
-    """Anh bia bo goc co nhip song am 3 cot ve de len goc duoi-phai khi dang phat."""
+    """Anh bia bo goc sac net tren MiniOverlay."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(CO_BIA, CO_BIA)
         self.setStyleSheet("background: transparent;")
-        self._dang_phat = False
-        self._pha = 0.0
-
-    def dat_song(self, dang_phat: bool, pha: float = 0.0) -> None:
-        self._dang_phat = dang_phat
-        self._pha = pha
-        self.update()
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        # Vien kinh mong 1px quanh anh bia sac net
         p.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(
             QRectF(0.5, 0.5, CO_BIA - 1.0, CO_BIA - 1.0), BO_GOC_BIA, BO_GOC_BIA
         )
-        if self._dang_phat:
-            gx = CO_BIA - 18.0
-            gy = CO_BIA - 15.0
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(9, 10, 15, 195)))
-            p.drawRoundedRect(QRectF(gx - 3.0, gy - 2.0, 17.0, 13.0), 4.0, 4.0)
-            p.setBrush(QBrush(QColor(MAU["nhan_sang"])))
-            for i, goc_cao in enumerate((0.45, 0.85, 0.55)):
-                ti = (
-                    0.32 + 0.63 * (0.5 + 0.5 * math.sin(self._pha + i * 1.45))
-                    if self._pha
-                    else goc_cao
-                )
-                h = 8.5 * ti
-                p.drawRoundedRect(
-                    QRectF(gx + i * 4.0, gy + 9.0 - h, 2.3, h), 1.15, 1.15
-                )
         p.end()
 
 
 class _NutOverlay(NutCoPhanHoi):
-    """Nut vector sieu gon tren MiniOverlay co phan hoi nhan va hover em ai."""
+    """Nut vector gon tren MiniOverlay co phan hoi nhan va hover em ai."""
 
     def __init__(
         self,
@@ -196,12 +175,12 @@ class _NutOverlay(NutCoPhanHoi):
         self._the_hover = 0.0
 
         self._anim_hover = QVariantAnimation(self)
-        self._anim_hover.setDuration(THOI_LUONG_TRANG_THAI_MS)
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setEasingCurve(duong_cong_ease_out())
         self._anim_hover.valueChanged.connect(self._on_hover)
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
     def _on_hover(self, v) -> None:
         self._muc_hover = float(v)
@@ -218,6 +197,7 @@ class _NutOverlay(NutCoPhanHoi):
 
     def enterEvent(self, event) -> None:
         self._anim_hover.stop()
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setStartValue(self._muc_hover)
         self._anim_hover.setEndValue(1.0)
         self._anim_hover.start()
@@ -225,6 +205,7 @@ class _NutOverlay(NutCoPhanHoi):
 
     def leaveEvent(self, event) -> None:
         self._anim_hover.stop()
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setStartValue(self._muc_hover)
         self._anim_hover.setEndValue(0.0)
         self._anim_hover.start()
@@ -242,7 +223,6 @@ class _NutOverlay(NutCoPhanHoi):
             p.translate(-cx, -cy)
 
         if self._la_chinh:
-            # Dia trang ngà sang noi bat tren nen anh bia mo.
             nen = _tron_mau(
                 QColor(246, 247, 251), QColor(255, 255, 255), self._muc_hover
             )
@@ -253,7 +233,7 @@ class _NutOverlay(NutCoPhanHoi):
                 p,
                 self._ten_icon,
                 QRectF(0.0, 0.0, float(self.width()), float(self.height())),
-                QColor(MAU["nen"]),
+                QColor(15, 15, 20),
                 co=self._co_icon,
             )
         else:
@@ -274,8 +254,11 @@ class _NutOverlay(NutCoPhanHoi):
                     QRectF(1.0, 1.0, self.width() - 2.0, self.height() - 2.0)
                 )
 
-            alpha = int(round((195 + 60 * self._muc_hover) * do_hien))
-            mau = QColor(244, 244, 248, min(255, alpha))
+            if self.isCheckable() and self.isChecked():
+                mau = QColor(MAU["nhan_sang"])
+            else:
+                alpha = int(round((195 + 60 * self._muc_hover) * do_hien))
+                mau = QColor(244, 244, 248, min(255, alpha))
             ve_icon_vector(
                 p,
                 self._ten_icon,
@@ -287,11 +270,11 @@ class _NutOverlay(NutCoPhanHoi):
 
 
 class _ThanhAmLuongOverlay(ThanhTruotMuot):
-    """Thanh truot am luong nho gon tren nen kinh mo (sang va ro hon)."""
+    """Thanh truot am luong nho gon tren nen kinh mo."""
 
     def __init__(self, parent=None):
         super().__init__(Qt.Orientation.Horizontal, parent)
-        self.setFixedSize(62, 18)
+        self.setFixedSize(46, 18)
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
@@ -323,7 +306,7 @@ class _ThanhAmLuongOverlay(ThanhTruotMuot):
             )
 
         if self._muc_lo > 0.02 and khoang > 0:
-            r = 4.6 * self._muc_lo
+            r = 4.2 * self._muc_lo
             p.setBrush(QBrush(QColor(255, 255, 255)))
             p.setPen(QPen(QColor(0, 0, 0, 110), 1.0))
             p.drawEllipse(QPointF(le + rong * ti_le, giua_y), r, r)
@@ -333,8 +316,7 @@ class _ThanhAmLuongOverlay(ThanhTruotMuot):
 class MiniOverlay(QWidget):
     """Cua so noi nho gon o goc duoi-phai man hinh khi Mousike thu gon.
 
-    Chi phat tin hieu, khong cam truc tiep Playback - giong khuon PlayerBar
-    va TrayIcon de tach bach hoan toan va de test.
+    Chi phat tin hieu ra ngoai, tach bach hoan toan khoi tang dieu khien nhac.
     """
 
     yeu_cau_phat_dung = Signal()
@@ -342,19 +324,35 @@ class MiniOverlay(QWidget):
     yeu_cau_bai_truoc = Signal()
     yeu_cau_am_luong = Signal(int)
     yeu_cau_hien_cua_so = Signal()
+    yeu_cau_doi_yeu_thich = Signal(int, bool)
 
     def __init__(self, cache: BoNhoDemAnhBia | None = None, parent=None):
         super().__init__(parent)
         self.cache = cache
         self._dang_phat = False
+        self._track_id: int | None = None
         self._vi_tri_ms = 0
         self._thoi_luong_ms = 0
         self._am_luong_truoc_tat = 70
         self._nen_mo: QPixmap | None = None
         self._khoa_nen_mo: str | None = None
+        self._cac_mau = bang_mau_anh_bia(None)
+        self._nen_bia_mo: QPixmap | None = None
+        self._pha = 0.0
+        self._buf_nen_dong = ve_nen_dong_len_buffer(self._cac_mau, None, 0.0, 120, 36)
+        self._buf_nen_cu: QPixmap | None = None
+        self._ti_le_chuyen_nen = 1.0
         self._diem_keo: QPoint | None = None
         self._da_tu_keo = False
-        self._pha_song = 0.0
+
+        self._anim_nen = QVariantAnimation(self)
+        self._anim_nen.setEasingCurve(duong_cong_ease_out())
+        self._anim_nen.valueChanged.connect(self._on_buoc_chuyen_nen)
+        self._anim_nen.finished.connect(self._on_xong_chuyen_nen)
+
+        self._timer_nen = QTimer(self)
+        self._timer_nen.setInterval(33)
+        self._timer_nen.timeout.connect(self._nhip_nen_dong)
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -365,26 +363,18 @@ class MiniOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setFixedSize(RONG_THE + 2 * LE_BONG, CAO_THE + 2 * LE_BONG)
 
-        # Hieu ung hover the (hien nut mo rong & an muot 160ms).
         self._the_hover = 0.0
         self._anim_hover = QVariantAnimation(self)
-        self._anim_hover.setDuration(THOI_LUONG_TRANG_THAI_MS)
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setEasingCurve(duong_cong_ease_out())
         self._anim_hover.valueChanged.connect(self._on_the_hover)
 
-        # Hieu ung xuat hien truot nhe 10px + fade-in 200ms.
         self._anim_hien = QVariantAnimation(self)
-        self._anim_hien.setDuration(200)
+        self._anim_hien.setDuration(thoi_luong_ms(200))
         self._anim_hien.setEasingCurve(duong_cong_ease_out())
         self._anim_hien.valueChanged.connect(self._on_buoc_hien)
         self._vi_tri_dich = QPoint(0, 0)
 
-        # Nhip song nhac nhe tren goc anh bia khi dang phat.
-        self._nhip_song = QTimer(self)
-        self._nhip_song.setInterval(160)
-        self._nhip_song.timeout.connect(self._on_nhip_song)
-
-        # --- Bo cuc ben trong the ---
         self.anh_bia = _AnhBiaOverlay()
         self.anh_bia.setPixmap(_bia_mac_dinh(CO_BIA))
 
@@ -400,11 +390,13 @@ class MiniOverlay(QWidget):
         self.nut_mo_rong = _NutOverlay("mo_rong", co_icon=11.0, mo_khi_nghi=True)
         self.nut_mo_rong.setFixedSize(22, 22)
         self.nut_mo_rong.setToolTip("Mở cửa sổ Mousike")
+        self.nut_mo_rong.setAccessibleName("Mở lại cửa sổ Mousike")
         self.nut_mo_rong.clicked.connect(self.yeu_cau_hien_cua_so)
 
         self.nut_an = _NutOverlay("dong", co_icon=10.5, mo_khi_nghi=True)
         self.nut_an.setFixedSize(22, 22)
         self.nut_an.setToolTip("Ẩn thanh nổi")
+        self.nut_an.setAccessibleName("Ẩn thanh nổi")
         self.nut_an.clicked.connect(self.hide)
 
         hang_ten = QHBoxLayout()
@@ -419,35 +411,48 @@ class MiniOverlay(QWidget):
         hang_ten.addWidget(self.nut_mo_rong, 0, Qt.AlignmentFlag.AlignTop)
         hang_ten.addWidget(self.nut_an, 0, Qt.AlignmentFlag.AlignTop)
 
-        self.nut_truoc = _NutOverlay("truoc", co_icon=13.0)
+        self.nut_yeu_thich = _NutOverlay("tim", co_icon=13.0)
+        self.nut_yeu_thich.setCheckable(True)
+        self.nut_yeu_thich.setFixedSize(26, 26)
+        self.nut_yeu_thich.setToolTip("Yêu thích")
+        self.nut_yeu_thich.setAccessibleName("Yêu thích bài đang phát")
+        self.nut_yeu_thich.clicked.connect(self._on_bam_yeu_thich)
+
+        self.nut_truoc = _NutOverlay("truoc", co_icon=13.5)
         self.nut_truoc.setFixedSize(26, 26)
         self.nut_truoc.setToolTip("Bài trước")
+        self.nut_truoc.setAccessibleName("Bài trước")
         self.nut_truoc.clicked.connect(self.yeu_cau_bai_truoc)
 
-        self.nut_phat = _NutOverlay("play", co_icon=13.5, la_chinh=True)
-        self.nut_phat.setFixedSize(30, 30)
+        self.nut_phat = _NutOverlay("play", co_icon=14.0, la_chinh=True)
+        self.nut_phat.setFixedSize(32, 32)
         self.nut_phat.setToolTip("Phát / Tạm dừng")
+        self.nut_phat.setAccessibleName("Phát hoặc tạm dừng")
         self.nut_phat.clicked.connect(self.yeu_cau_phat_dung)
 
-        self.nut_sau = _NutOverlay("sau", co_icon=13.0)
+        self.nut_sau = _NutOverlay("sau", co_icon=13.5)
         self.nut_sau.setFixedSize(26, 26)
         self.nut_sau.setToolTip("Bài sau")
+        self.nut_sau.setAccessibleName("Bài sau")
         self.nut_sau.clicked.connect(self.yeu_cau_bai_sau)
 
         self.nut_loa = _NutOverlay("loa", co_icon=13.0)
         self.nut_loa.setFixedSize(24, 24)
         self.nut_loa.setToolTip("Tắt tiếng")
+        self.nut_loa.setAccessibleName("Tắt hoặc bật tiếng")
         self.nut_loa.clicked.connect(self._on_bam_loa)
 
         self.thanh_am_luong = _ThanhAmLuongOverlay()
         self.thanh_am_luong.setRange(0, 100)
         self.thanh_am_luong.setValue(70)
         self.thanh_am_luong.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.thanh_am_luong.setAccessibleName("Âm lượng")
         self.thanh_am_luong.valueChanged.connect(self._on_doi_am_luong)
 
         hang_dieu_khien = QHBoxLayout()
         hang_dieu_khien.setContentsMargins(0, 0, 0, 0)
         hang_dieu_khien.setSpacing(4)
+        hang_dieu_khien.addWidget(self.nut_yeu_thich)
         hang_dieu_khien.addWidget(self.nut_truoc)
         hang_dieu_khien.addWidget(self.nut_phat)
         hang_dieu_khien.addWidget(self.nut_sau)
@@ -457,22 +462,19 @@ class MiniOverlay(QWidget):
 
         cot_phai = QVBoxLayout()
         cot_phai.setContentsMargins(0, 0, 0, 0)
-        cot_phai.setSpacing(4)
+        cot_phai.setSpacing(6)
         cot_phai.addLayout(hang_ten)
         cot_phai.addLayout(hang_dieu_khien)
 
         goc = QHBoxLayout(self)
         goc.setContentsMargins(
-            LE_BONG + 12, LE_BONG + 10, LE_BONG + 12, LE_BONG + 11
+            LE_BONG + 12, LE_BONG + 10, LE_BONG + 12, LE_BONG + 12
         )
         goc.setSpacing(12)
         goc.addWidget(self.anh_bia, 0, Qt.AlignmentFlag.AlignVCenter)
         goc.addLayout(cot_phai, 1)
 
-    # --- Vi tri & xuat hien -------------------------------------------------
-
     def vi_tri_goc_mac_dinh(self) -> QPoint:
-        """Goc duoi-phai man hinh chinh, nam gon ngay tren thanh tac vu Windows."""
         man = QGuiApplication.primaryScreen()
         if man is None:
             return QPoint(0, 0)
@@ -486,15 +488,20 @@ class MiniOverlay(QWidget):
         self.move(self._vi_tri_dich)
 
     def hien_muot(self) -> None:
-        """Hien thanh noi voi hieu ung truot len 10px va hien mo trong 200ms."""
         if not self._da_tu_keo:
             self._vi_tri_dich = self.vi_tri_goc_mac_dinh()
         else:
             self._vi_tri_dich = self.pos()
+        if thoi_luong_ms(200) == 0:
+            self.setWindowOpacity(1.0)
+            self.move(self._vi_tri_dich)
+            self.show()
+            return
         self.setWindowOpacity(0.0)
         self.move(self._vi_tri_dich.x(), self._vi_tri_dich.y() + 10)
         self.show()
         self._anim_hien.stop()
+        self._anim_hien.setDuration(thoi_luong_ms(200))
         self._anim_hien.setStartValue(0.0)
         self._anim_hien.setEndValue(1.0)
         self._anim_hien.start()
@@ -508,42 +515,102 @@ class MiniOverlay(QWidget):
         self._anim_hien.stop()
         self.hide()
 
-    # --- Cap nhat du lieu tu Playback ---------------------------------------
-
-    def _cat_chu(self, nhan: QLabel, chu: str, rong: int = 196) -> None:
+    def _cat_chu(self, nhan: QLabel, chu: str, rong: int = 200) -> None:
         nhan.setText(
             nhan.fontMetrics().elidedText(chu, Qt.TextElideMode.ElideRight, rong)
         )
         nhan.setToolTip(chu)
 
+    def dang_chay_timer(self) -> bool:
+        return self._timer_nen.isActive()
+
+    def _dong_bo_timer_nen(self) -> None:
+        if self.isVisible():
+            if not self._timer_nen.isActive():
+                self._timer_nen.start()
+        elif self._timer_nen.isActive():
+            self._timer_nen.stop()
+
+    def _nhip_nen_dong(self) -> None:
+        buoc = 0.032 if self._dang_phat else 0.016
+        self._pha = (self._pha + buoc) % (2.0 * math.pi * 12.0)
+        self._buf_nen_dong = ve_nen_dong_len_buffer(
+            self._cac_mau, self._nen_bia_mo, self._pha, 120, 36
+        )
+        self.update()
+
+    def _on_buoc_chuyen_nen(self, v) -> None:
+        self._ti_le_chuyen_nen = float(v)
+        self.update()
+
+    def _on_xong_chuyen_nen(self) -> None:
+        self._buf_nen_cu = None
+        self._ti_le_chuyen_nen = 1.0
+        self.update()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._dong_bo_timer_nen()
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self._dong_bo_timer_nen()
+
     def _tai_nen_mo(self, cover_path: str | None) -> None:
         if cover_path == self._khoa_nen_mo:
             return
         self._khoa_nen_mo = cover_path
+        snapshot = QPixmap(self._buf_nen_dong)
         self._nen_mo = None
-        if not cover_path or self.cache is None:
-            self.update()
-            return
-        duong = self.cache.covers_dir / cover_path
-        if duong.is_file():
-            pm = QPixmap(str(duong))
-            if not pm.isNull():
-                self._nen_mo = _lam_mo_nen_anh_bia(pm, RONG_THE, CAO_THE)
+        pm_nguon: QPixmap | None = None
+        if cover_path and self.cache is not None:
+            pm_nguon = self.cache.lay(cover_path, 128)
+            if pm_nguon is not None and not pm_nguon.isNull():
+                self._nen_mo = _lam_mo_nen_anh_bia(pm_nguon, RONG_THE, CAO_THE)
+
+        self._cac_mau = bang_mau_anh_bia(pm_nguon)
+        self._nen_bia_mo = _tao_nen_bia_mo_song(pm_nguon)
+        self._buf_nen_dong = ve_nen_dong_len_buffer(
+            self._cac_mau, self._nen_bia_mo, self._pha, 120, 36
+        )
+        if self.isVisible():
+            self._buf_nen_cu = snapshot
+            self._ti_le_chuyen_nen = 0.0
+            self._anim_nen.stop()
+            self._anim_nen.setDuration(650)
+            self._anim_nen.setStartValue(0.0)
+            self._anim_nen.setEndValue(1.0)
+            self._anim_nen.start()
+        else:
+            self._buf_nen_cu = None
+            self._ti_le_chuyen_nen = 1.0
         self.update()
 
     def dat_bai(self, track) -> None:
         if track is None:
+            self._track_id = None
             self.nhan_ten.setText("Chưa phát bài nào")
             self.nhan_nghe_si.setText("Mousike")
             self.anh_bia.setPixmap(_bia_mac_dinh(CO_BIA))
             self._tai_nen_mo(None)
             self._vi_tri_ms = 0
             self._thoi_luong_ms = 0
+            self.nut_yeu_thich.blockSignals(True)
+            self.nut_yeu_thich.setChecked(False)
+            self.nut_yeu_thich.dat_icon("tim")
+            self.nut_yeu_thich.blockSignals(False)
             self.update()
             return
 
-        self._cat_chu(self.nhan_ten, track.title, 196)
-        self._cat_chu(self.nhan_nghe_si, track.artist, 196)
+        self._track_id = getattr(track, "id", None)
+        yt = bool(getattr(track, "is_favorite", False))
+        self.nut_yeu_thich.blockSignals(True)
+        self.nut_yeu_thich.setChecked(yt)
+        self.nut_yeu_thich.dat_icon("tim_day" if yt else "tim")
+        self.nut_yeu_thich.blockSignals(False)
+
+        self._cat_chu(self.nhan_ten, track.title, 200)
+        self._cat_chu(self.nhan_nghe_si, track.artist, 200)
         pm = (
             self.cache.lay_bo_goc(track.cover_path, CO_BIA, CO_BIA, BO_GOC_BIA)
             if self.cache is not None
@@ -558,13 +625,6 @@ class MiniOverlay(QWidget):
     def dat_trang_thai(self, trang_thai: str) -> None:
         self._dang_phat = trang_thai == "playing"
         self.nut_phat.dat_icon("pause" if self._dang_phat else "play")
-        if self._dang_phat:
-            if not self._nhip_song.isActive():
-                self._nhip_song.start()
-        else:
-            self._nhip_song.stop()
-            self._pha_song = 0.0
-        self.anh_bia.dat_song(self._dang_phat, self._pha_song)
         self.update()
 
     def dat_vi_tri(self, ms: int) -> None:
@@ -576,6 +636,14 @@ class MiniOverlay(QWidget):
         self._thoi_luong_ms = max(0, int(ms))
         if self.isVisible():
             self.update()
+
+    def _on_bam_yeu_thich(self) -> None:
+        if self._track_id is None:
+            self.nut_yeu_thich.setChecked(False)
+            return
+        yt = self.nut_yeu_thich.isChecked()
+        self.nut_yeu_thich.dat_icon("tim_day" if yt else "tim")
+        self.yeu_cau_doi_yeu_thich.emit(self._track_id, yt)
 
     def _cap_nhat_icon_loa(self, muc: int) -> None:
         if muc <= 0:
@@ -615,16 +683,9 @@ class MiniOverlay(QWidget):
         self.nut_mo_rong.dat_the_hover(self._the_hover)
         self.nut_an.dat_the_hover(self._the_hover)
 
-    def _on_nhip_song(self) -> None:
-        if not self.isVisible():
-            return
-        self._pha_song = (self._pha_song + 0.5) % 62.8318
-        self.anh_bia.dat_song(self._dang_phat, self._pha_song)
-
-    # --- Tuong tac chuot (hover, keo di chuyen, cuon am luong, bam dup) -----
-
     def enterEvent(self, event) -> None:
         self._anim_hover.stop()
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setStartValue(self._the_hover)
         self._anim_hover.setEndValue(1.0)
         self._anim_hover.start()
@@ -632,6 +693,7 @@ class MiniOverlay(QWidget):
 
     def leaveEvent(self, event) -> None:
         self._anim_hover.stop()
+        self._anim_hover.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim_hover.setStartValue(self._the_hover)
         self._anim_hover.setEndValue(0.0)
         self._anim_hover.start()
@@ -669,8 +731,6 @@ class MiniOverlay(QWidget):
         self.thanh_am_luong.setValue(moi)
         event.accept()
 
-    # --- Ve nen anh bia mo + kinh toi + bong do + thanh tien trinh ----------
-
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -678,70 +738,48 @@ class MiniOverlay(QWidget):
 
         the = QRectF(LE_BONG, LE_BONG, RONG_THE, CAO_THE)
 
-        # 1. Bong do mem 7 lop giam dan alpha (khong bi phan lop tren nen trang).
         p.setPen(Qt.PenStyle.NoPen)
-        for buoc in range(7, 0, -1):
-            mo_rong = buoc * 1.15
-            lech_y = buoc * 0.72
-            alpha = int(round(30 * ((8 - buoc) / 7.0) ** 2.1))
-            bong = the.adjusted(-mo_rong, -mo_rong * 0.55 + lech_y, mo_rong, mo_rong + lech_y)
+        for buoc in range(5, 0, -1):
+            mo_rong = buoc * 1.2
+            lech_y = buoc * 0.75
+            alpha = int(round(28 * ((6 - buoc) / 5.0) ** 2.0))
+            bong = the.adjusted(-mo_rong, -mo_rong * 0.5 + lech_y, mo_rong, mo_rong + lech_y)
             p.setBrush(QBrush(QColor(0, 0, 0, alpha)))
             p.drawRoundedRect(
-                bong, BO_GOC_THE + mo_rong * 0.55, BO_GOC_THE + mo_rong * 0.55
+                bong, BO_GOC_THE + mo_rong * 0.5, BO_GOC_THE + mo_rong * 0.5
             )
 
         duong = QPainterPath()
         duong.addRoundedRect(the, BO_GOC_THE, BO_GOC_THE)
 
-        # 2. Nen bai hat: anh bia lam mo hoac gradient obsidian co quang xanh.
         p.save()
         p.setClipPath(duong)
-        if self._nen_mo is not None:
-            p.drawPixmap(int(the.left()), int(the.top()), self._nen_mo)
-            # Lop kinh toi gradient trai->phai: giu sac mau anh bia nhung dam bao
-            # tuong phan chu & nut bam cao tren ca anh bia trang sang.
-            lop_kinh = QLinearGradient(the.left(), the.top(), the.right(), the.bottom())
-            lop_kinh.setColorAt(0.0, QColor(10, 11, 16, 115))
-            lop_kinh.setColorAt(0.45, QColor(10, 11, 16, 170))
-            lop_kinh.setColorAt(1.0, QColor(9, 10, 14, 210))
-            p.fillRect(the, QBrush(lop_kinh))
+        if self._buf_nen_cu is not None and self._ti_le_chuyen_nen < 1.0:
+            p.drawPixmap(the.toRect(), self._buf_nen_cu)
+            p.setOpacity(max(0.0, min(1.0, self._ti_le_chuyen_nen)))
+            p.drawPixmap(the.toRect(), self._buf_nen_dong)
+            p.setOpacity(1.0)
         else:
-            nen_g = QLinearGradient(the.left(), the.top(), the.right(), the.bottom())
-            nen_g.setColorAt(0.0, QColor(24, 27, 42, 245))
-            nen_g.setColorAt(1.0, QColor(11, 12, 18, 248))
-            p.fillRect(the, QBrush(nen_g))
-            quang = QRadialGradient(
-                QPointF(the.left() + 56, the.top() + 34), 120.0
-            )
-            c1 = QColor(MAU["nhan"])
-            c1.setAlpha(75)
-            c2 = QColor(MAU["nhan"])
-            c2.setAlpha(0)
-            quang.setColorAt(0.0, c1)
-            quang.setColorAt(1.0, c2)
-            p.fillRect(the, QBrush(quang))
+            p.drawPixmap(the.toRect(), self._buf_nen_dong)
 
-        # 3. Thanh tien trinh sieu manh 2.5px om sat day the.
-        y_tien = the.bottom() - 2.5
+        lop_kinh = QLinearGradient(the.left(), the.top(), the.right(), the.bottom())
+        lop_kinh.setColorAt(0.0, QColor(10, 11, 16, 56))
+        lop_kinh.setColorAt(0.50, QColor(10, 11, 16, 94))
+        lop_kinh.setColorAt(1.0, QColor(9, 10, 14, 132))
+        p.fillRect(the, QBrush(lop_kinh))
+
+        y_tien = the.bottom() - 3.0
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(QColor(255, 255, 255, 28)))
-        p.drawRect(QRectF(the.left(), y_tien, the.width(), 2.5))
+        p.drawRect(QRectF(the.left(), y_tien, the.width(), 3.0))
         if self._thoi_luong_ms > 0 and self._vi_tri_ms > 0:
             ti_le = max(0.0, min(1.0, self._vi_tri_ms / self._thoi_luong_ms))
-            g_tien = QLinearGradient(the.left(), y_tien, the.right(), y_tien)
-            g_tien.setColorAt(0.0, QColor(MAU["nhan"]))
-            g_tien.setColorAt(1.0, QColor(MAU["nhan_sang"]))
-            p.setBrush(QBrush(g_tien))
-            p.drawRect(QRectF(the.left(), y_tien, the.width() * ti_le, 2.5))
+            p.setBrush(QBrush(QColor(MAU["nhan_sang"])))
+            p.drawRect(QRectF(the.left(), y_tien, the.width() * ti_le, 3.0))
 
         p.restore()
 
-        # 4. Vien kinh 1px sang nhe o canh tren (specular highlight).
-        vien_g = QLinearGradient(the.left(), the.top(), the.left(), the.bottom())
-        vien_g.setColorAt(0.0, QColor(255, 255, 255, 64))
-        vien_g.setColorAt(0.5, QColor(255, 255, 255, 24))
-        vien_g.setColorAt(1.0, QColor(255, 255, 255, 14))
-        p.setPen(QPen(QBrush(vien_g), 1.0))
+        p.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(
             the.adjusted(0.5, 0.5, -0.5, -0.5), BO_GOC_THE - 0.5, BO_GOC_THE - 0.5

@@ -26,7 +26,6 @@ from musicplayer.paths import resolve_paths  # noqa: E402
 from musicplayer.playback import Playback  # noqa: E402
 from musicplayer.queue import Queue  # noqa: E402
 from musicplayer.ui.covers import BoNhoDemAnhBia  # noqa: E402
-from musicplayer.ui.hero_banner import TheNoiBat  # noqa: E402
 from musicplayer.ui.main_window import MainWindow  # noqa: E402
 
 
@@ -182,37 +181,18 @@ def test_nhan_dien_ban_cai_dat_va_script_portable(tmp_path):
     assert "Mousike.exe" in script
 
 
-# --- 3. Hero Banner & Album Cover Grid Mode ---------------------------------
+# --- 3. Quick Picks (Nghe nhanh) & Album Cover Grid Mode ----------------------
 
 
-def test_hero_banner_ve_duoc_co_va_khong_co_anh_bia(qtbot, tmp_path):
-    (tmp_path / "data").mkdir()
-    lib = Library(resolve_paths(tmp_path))
-    cache = BoNhoDemAnhBia(lib.paths.covers_dir)
-    bia = _tao_anh_bia(lib.paths.covers_dir / "hero.png", "#c95b7a")
-    t1 = _them_bai(lib, "vid00000001", "Chạy Ngay Đi", "Sơn Tùng M-TP", cover=bia)
-    t2 = _them_bai(lib, "vid00000002", "Không Ảnh Bìa", "Nghệ sĩ B", cover=None)
-
-    banner = TheNoiBat(cache)
-    banner.resize(620, 104)
-    qtbot.addWidget(banner)
-    banner.show()
-
-    for track, dang_phat in ((t1, True), (t2, False)):
-        banner.dat_bai(track)
-        banner.dat_dang_phat(dang_phat)
-        pm = QPixmap(banner.size())
-        banner.render(pm)
-        assert not pm.isNull()
-
-
-def test_main_window_hero_banner_va_che_do_luoi(qtbot, tmp_path):
+def test_main_window_nghe_nhanh_va_che_do_luoi(qtbot, tmp_path):
     (tmp_path / "data").mkdir()
     paths = resolve_paths(tmp_path)
     lib = Library(paths)
     bia = _tao_anh_bia(paths.covers_dir / "c1.png", "#4f6ef7")
-    _them_bai(lib, "vid00000011", "Bài Một", "Nghệ sĩ Một", cover=bia)
-    _them_bai(lib, "vid00000012", "Bài Hai", "Nghệ sĩ Hai", cover=bia)
+    t1 = _them_bai(lib, "vid00000000", "Bài Một", "Nghệ sĩ Một", cover=bia)
+    for i in range(1, 13):
+        _them_bai(lib, f"vid000000{i:02d}", f"Bài {i}", f"Nghệ sĩ {i}", cover=bia)
+    lib.mark_played(t1.id)
 
     playback = Playback(lib, _FakePlayer(), Queue(lib.all_tracks()))
     win = MainWindow(lib, playback)
@@ -221,22 +201,24 @@ def test_main_window_hero_banner_va_che_do_luoi(qtbot, tmp_path):
     win.resize(900, 620)
     win.show()
 
-    # Rang buoc minimumWidth <= 683 van duoc giu nguyen
+    # Phuong an 3 mo thang Dang phat khi co nhac -> bam chuyen ve Thu vien de kiem Nghe nhanh
+    assert win.dang_o_man_hinh_dang_phat()
+    win.thanh_tren.nut_tab_thu_vien.click()
     assert win.minimumWidth() <= 683
-    # Hero banner hien khi co bai, khong loc va chieu cao >= 530
-    assert win.banner_noi_bat.isVisible()
+    # Khoi Nghe nhanh hien khi du >= 12 bai, khong loc va chieu cao >= 520
+    assert win.khung_nghe_nhanh.isVisible()
 
-    # Thu nho xuong 480px -> banner tu dong an de khong chiem cho
+    # Thu nho xuong 480px -> khoi Nghe nhanh an de nhuong cho cho danh sach
     win.resize(700, 480)
-    assert not win.banner_noi_bat.isVisible()
+    assert not win.khung_nghe_nhanh.isVisible()
 
-    # Phong lai 620px -> banner hien lai; go loc -> an
+    # Phong lai 620px -> hien lai; go loc -> an
     win.resize(900, 620)
-    assert win.banner_noi_bat.isVisible()
+    assert win.khung_nghe_nhanh.isVisible()
     win.o_tim.setText("Bài Một")
-    assert not win.banner_noi_bat.isVisible()
+    assert not win.khung_nghe_nhanh.isVisible()
     win.o_tim.clear()
-    assert win.banner_noi_bat.isVisible()
+    assert win.khung_nghe_nhanh.isVisible()
 
     # Chuyen sang che do Luoi anh bia (IconMode) va luu config
     assert not win.danh_sach.dang_che_do_luoi()

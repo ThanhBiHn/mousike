@@ -167,17 +167,17 @@ def test_qss_duoc_gan_vao_cua_so(cua_so):
     assert MAU["nhan"] in cua_so.styleSheet()
 
 
-def test_sidebar_co_dung_bon_muc(cua_so):
-    assert cua_so.sidebar.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
+def test_sidebar_co_dung_nam_muc(cua_so):
+    assert cua_so.sidebar.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "tim", "cai_dat"]
 
 
 def test_doi_sang_muc_dang_tai_thi_doi_trang(cua_so):
     cua_so.show()
     cua_so.doi_muc("dang_tai")
     assert cua_so.chong.currentWidget() is cua_so.bang_tai
-    # O loc chi loc thu vien. Truoc ban nay no van HIEN o day, noi no khong lam
-    # gi ca - chi bi lam mo di.
-    assert not cua_so.o_tim.isVisible()
+    assert cua_so.o_tim.isVisible()
+    assert not cua_so.hop_sap_xep.isVisible()
+    assert not cua_so.nut_che_do_xem.isVisible()
 
 
 def test_quay_lai_muc_thu_vien_thi_ve_danh_sach_bai(cua_so):
@@ -187,6 +187,7 @@ def test_quay_lai_muc_thu_vien_thi_ve_danh_sach_bai(cua_so):
     assert cua_so.chong.currentWidget() is cua_so.chong_danh_sach
     assert cua_so.chong_danh_sach.currentWidget() is cua_so.danh_sach
     assert cua_so.o_tim.isVisible()
+    assert cua_so.hop_sap_xep.isVisible()
     assert cua_so.danh_sach.model().rowCount() == 3
 
 
@@ -194,8 +195,7 @@ def test_bam_them_nhac_thi_sang_trang_tim_chu_khong_mo_hop_thoai(cua_so):
     cua_so.show()
     cua_so._on_them_nhac()
     assert cua_so.chong.currentWidget() is cua_so.trang_tim
-    assert not cua_so.o_tim.isVisible()
-    assert cua_so.sidebar.khoa_dang_chon() == ""
+    assert cua_so.sidebar.khoa_dang_chon() == "tim"
 
 
 def test_thu_vien_trong_thi_hien_loi_moi_chu_khong_phai_o_den(cua_so):
@@ -228,20 +228,20 @@ def test_nut_them_nhac_khong_gian_khi_an_o_loc(cua_so):
 
 
 def test_nut_them_nhac_nam_sat_phai_ke_ca_khi_an_o_loc(cua_so):
-    """Khong co khoang dem thi nut troi vao giua man hinh khi o loc an di."""
+    """Nut Them nhac o thanh tren luon giu o ben phai khi chuyen muc."""
     cua_so.resize(900, 600)
     cua_so.show()
     cua_so.doi_muc("dang_tai")
-    le_phai = cua_so.chong.geometry().right()
-    assert cua_so.nut_them.geometry().right() >= le_phai - 30
+    assert cua_so.nut_them.geometry().right() >= cua_so.thanh_tren.width() - 150
 
 
 def test_doi_sang_muc_cai_dat_thi_doi_trang(cua_so):
     cua_so.show()
     cua_so.doi_muc("cai_dat")
     assert cua_so.chong.currentWidget() is cua_so.trang_cai_dat
-    assert not cua_so.o_tim.isVisible()
-    assert not cua_so.nut_them.isVisible()
+    assert not cua_so.hop_sap_xep.isVisible()
+    assert not cua_so.nut_che_do_xem.isVisible()
+    assert cua_so.thanh_tren.isVisible()
 
 
 def test_trang_cai_dat_biet_hoi_trang_thai_phat(cua_so):
@@ -358,11 +358,146 @@ def test_o_loc_co_nut_xoa_nhanh(cua_so):
     assert cua_so.o_tim.isClearButtonEnabled() is True
 
 
-def test_doi_bai_cap_nhat_goc_dang_phat_tren_sidebar(cua_so):
+def test_doi_bai_cap_nhat_thanh_duoi_va_khong_sinh_lai_qss(cua_so, monkeypatch):
     cua_so.show()
+    dem = []
+    qss_goc = cua_so.setStyleSheet
+    monkeypatch.setattr(cua_so, "setStyleSheet", lambda s: (dem.append(s), qss_goc(s)))
+
     cua_so.playback.play_index(1)
-    assert cua_so.sidebar.the_dang_phat.isVisible()
-    assert "Bai 1" in cua_so.sidebar.ten_the.text()
+    assert "Bai 1" in cua_so.thanh_duoi.nhan_ten.text()
+    assert cua_so.danh_sach.model().id_dang_phat() is not None
+    assert dem == []
+
+
+def test_thanh_tren_lich_su_sidebar_thu_gon_va_dan_link_url(cua_so):
+    cua_so.show()
+    assert not cua_so.thanh_tren.nut_lui.isEnabled()
+    cua_so.doi_muc("gan_day")
+    assert cua_so.thanh_tren.nut_lui.isEnabled()
+    cua_so.thanh_tren.nut_lui.click()
+    assert cua_so.muc_hien_tai == "tat_ca"
+    assert cua_so.thanh_tren.nut_toi.isEnabled()
+    cua_so.thanh_tren.nut_toi.click()
+    assert cua_so.muc_hien_tai == "gan_day"
+
+    # Nut hamburger thu gon sidebar 224 <-> 64
+    cua_so.thanh_tren.nut_menu.click()
+    assert cua_so.sidebar.width() == 64
+    cua_so.thanh_tren.nut_menu.click()
+    assert cua_so.sidebar.width() == 224
+
+    # Dan URL YouTube vao TopBar nhan Enter -> sang trang Tim va xep hang offline an toan
+    da_xep = []
+    cua_so.trang_tim.dat_xep_hang(lambda vid, ten: (da_xep.append(vid), True)[1])
+    url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    cua_so.o_tim.setText(url)
+    cua_so.o_tim.returnPressed.emit()
+    assert cua_so.muc_hien_tai == "tim"
+    assert da_xep == ["dQw4w9WgXcQ"]
+    assert cua_so.o_tim.text() == ""
+
+
+def test_toast_undo_xoa_playlist_va_khong_ghi_de_thong_ke(cua_so, library):
+    cua_so.show()
+    tracks = library.all_tracks()
+    pl = library.tao_playlist("Mix Test")
+    library.them_vao_playlist(pl.id, [tracks[0].id, tracks[1].id])
+    cua_so._cap_nhat_sidebar_playlist(ep=True)
+
+    thong_ke_cu = cua_so.nhan_thong_ke_trang.text()
+    cua_so._on_phat_tiep([tracks[2]])
+    assert cua_so.toast.isVisible()
+    assert cua_so.nhan_thong_ke_trang.text() == thong_ke_cu
+
+    cua_so._on_xoa_playlist(pl.id)
+    assert all(p.id != pl.id for p in library.danh_sach_playlist())
+    assert cua_so.toast.isVisible()
+    assert cua_so.toast.nut_hoan_tac.isVisible()
+
+    cua_so.toast.nut_hoan_tac.click()
+    pls_moi = [p for p in library.danh_sach_playlist() if p.name == "Mix Test"]
+    assert len(pls_moi) == 1
+    assert len(library.bai_trong_playlist(pls_moi[0].id)) == 2
+
+
+def test_minimum_width_1000_bai_va_tiep_can_tab_focus(qtbot, tmp_path):
+    from PySide6.QtCore import Qt
+    from musicplayer.config import load_config
+    from musicplayer.library import Library, NewTrack
+    from musicplayer.paths import resolve_paths
+    from musicplayer.playback import Playback
+    from musicplayer.queue import Queue
+    from musicplayer.ui.main_window import MainWindow
+
+    class _FP:
+        state = "stopped"; position_ms = 0; duration_ms = 0
+        def __init__(self):
+            from PySide6.QtCore import QObject, Signal
+            class _S(QObject):
+                position_changed = Signal("qlonglong")
+                duration_changed = Signal("qlonglong")
+                state_changed = Signal(str)
+                track_finished = Signal()
+            self._s = _S()
+            self.position_changed = self._s.position_changed
+            self.duration_changed = self._s.duration_changed
+            self.state_changed = self._s.state_changed
+            self.track_finished = self._s.track_finished
+        def play(self, *a): pass
+        def pause(self): pass
+        def resume(self): pass
+        def stop(self): pass
+        def seek(self, *a): pass
+        def set_volume(self, *a): pass
+
+    (tmp_path / "data").mkdir()
+    paths = resolve_paths(tmp_path)
+    lib = Library(paths)
+    ids = []
+    for i in range(1000):
+        tid = lib.add(
+            NewTrack(
+                video_id=f"v{i:010d}",
+                title=f"Bai hat ten rat dai so {i} de kiem tra be rong",
+                artist=f"Nghe si {i}",
+                duration_sec=210,
+                file_path=f"{i}.m4a",
+                cover_path=None,
+                source="search",
+            )
+        )
+        ids.append(tid)
+    lib.mark_played(ids[0])
+    win = MainWindow(lib, Playback(lib, _FP(), Queue(lib.all_tracks())))
+    win.dat_config(load_config(paths), paths)
+    qtbot.addWidget(win)
+    win.resize(1040, 680)
+    win.show()
+
+    assert win.minimumWidth() <= 683
+    win.thanh_tren.nut_tab_thu_vien.click()
+    assert win.minimumWidth() <= 683
+    assert win.khung_nghe_nhanh.isVisible()
+    for nut in (
+        win.thanh_tren.nut_menu,
+        win.thanh_tren.nut_lui,
+        win.thanh_tren.nut_toi,
+        win.thanh_tren.nut_thong_ke,
+        win.thanh_tren.nut_them,
+        win.nut_phat_tat_ca,
+        win.nut_che_do_xem,
+    ):
+        assert nut.focusPolicy() == Qt.FocusPolicy.TabFocus
+        assert nut.accessibleName().strip() != ""
+
+
+def test_nut_thu_nho_an_cua_so_va_phat_da_thu_gon(cua_so, qtbot):
+    cua_so.show()
+    assert cua_so.isVisible()
+    with qtbot.waitSignal(cua_so.da_thu_gon, timeout=1000):
+        cua_so.thanh_tren.nut_thu_nho.click()
+    assert not cua_so.isVisible()
 
 
 def test_win_chrome_doi_hex_sang_colorref():

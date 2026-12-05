@@ -45,6 +45,8 @@ def test_overlay_khong_chiem_tieu_diem_va_luon_o_tren(overlay):
     assert overlay.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
     assert overlay.width() == RONG_THE + 2 * LE_BONG
     assert overlay.height() == CAO_THE + 2 * LE_BONG
+    assert RONG_THE == 360
+    assert CAO_THE == 96
 
 
 def test_overlay_tao_nen_mo_khi_co_anh_bia(qtbot, tmp_path):
@@ -77,6 +79,10 @@ def test_overlay_cac_nut_phat_tin_hieu_chinh_xac(overlay, qtbot):
         overlay.nut_truoc.click()
     with qtbot.waitSignal(overlay.yeu_cau_hien_cua_so, timeout=1000):
         overlay.nut_mo_rong.click()
+    overlay.dat_bai(_track_mau())
+    with qtbot.waitSignal(overlay.yeu_cau_doi_yeu_thich, timeout=1000) as bat_tim:
+        overlay.nut_yeu_thich.click()
+    assert bat_tim.args == [1, True]
 
 
 def test_overlay_chinh_am_luong_bang_thanh_loa_va_cuon_chuot(overlay, qtbot):
@@ -130,3 +136,47 @@ def test_overlay_khong_cam_playback():
     ten |= {n.attr for n in ast.walk(cay) if isinstance(n, ast.Attribute)}
     for cam in ("Playback", "playback", "Library", "library"):
         assert cam not in ten, f"MiniOverlay dang cam {cam}"
+
+
+def test_overlay_nen_dong_chuyen_dong_va_tu_ngu_khi_an(qtbot, tmp_path):
+    pm = QPixmap(200, 200)
+    p = QPainter(pm)
+    g = QLinearGradient(0, 0, 200, 200)
+    g.setColorAt(0.0, QColor("#e11d48"))
+    g.setColorAt(1.0, QColor("#2563eb"))
+    p.fillRect(pm.rect(), g)
+    p.end()
+    pm.save(str(tmp_path / "bia_dong.png"))
+
+    ov = MiniOverlay(BoNhoDemAnhBia(tmp_path))
+    qtbot.addWidget(ov)
+    ov.dat_bai(_track_mau(cover_path="bia_dong.png"))
+    ov.dat_trang_thai("playing")
+    assert not ov.dang_chay_timer()
+
+    ov.show()
+    assert ov.dang_chay_timer()
+    ov._anim_nen.stop()
+    ov._on_xong_chuyen_nen()
+
+    img1 = ov.grab().toImage()
+    for _ in range(30):
+        ov._nhip_nen_dong()
+    img2 = ov.grab().toImage()
+
+    khac = 0
+    for y in range(LE_BONG + 6, LE_BONG + CAO_THE - 6, 4):
+        for x in range(LE_BONG + 90, LE_BONG + RONG_THE - 8, 4):
+            c1 = img1.pixelColor(x, y)
+            c2 = img2.pixelColor(x, y)
+            if (
+                abs(c1.red() - c2.red())
+                + abs(c1.green() - c2.green())
+                + abs(c1.blue() - c2.blue())
+                >= 6
+            ):
+                khac += 1
+    assert khac > 80
+
+    ov.hide()
+    assert not ov.dang_chay_timer()

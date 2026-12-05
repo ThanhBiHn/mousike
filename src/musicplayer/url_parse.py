@@ -1,3 +1,4 @@
+import hashlib
 import re
 from urllib.parse import parse_qs, urlparse
 
@@ -85,3 +86,32 @@ def url_danh_sach_tu_text(text: str) -> str | None:
     if ma:
         return f"https://www.youtube.com/playlist?list={ma}"
     return None
+
+
+_MAU_NGUON_NGOAI = re.compile(
+    r"(https?://(?:(?:www\.|m\.|on\.)?soundcloud\.com/[^\s]+|"
+    r"(?:[A-Za-z0-9\-]+\.)?bandcamp\.com/(?:track|album)/[^\s]+|"
+    r"(?:www\.|m\.|vt\.)?tiktok\.com/[^\s]+|"
+    r"(?:www\.|m\.)?bilibili\.com/video/[^\s]+|"
+    r"b23\.tv/[^\s]+))",
+    re.IGNORECASE,
+)
+
+
+def url_nguon_ngoai_tu_text(text: str) -> str | None:
+    """Boc URL nhac/video tu cac nen tang duoc yt-dlp ho tro ngoai YouTube."""
+    if not text:
+        return None
+    khop = _MAU_NGUON_NGOAI.search(text)
+    if not khop:
+        return None
+    url = khop.group(1).rstrip(".,;!?)]\"'")
+    parsed = urlparse(url)
+    if not parsed.path.strip("/"):
+        return None
+    return url
+
+
+def ma_video_nguon_ngoai(url: str) -> str:
+    """Sinh ma ngan on dinh tu URL nguon ngoai de dat ten file va chong trung."""
+    return f"ext_{hashlib.sha1(url.strip().encode('utf-8')).hexdigest()[:10]}"

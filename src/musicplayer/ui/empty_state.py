@@ -5,7 +5,7 @@ trong nhu hong chu khong trong nhu dang cho go.
 """
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from musicplayer.ui.logo import pixmap_logo
 from musicplayer.ui.motion import NutCoPhanHoi
@@ -35,15 +35,24 @@ class TrangThaiRong(QWidget):
         self.nhan_tieu_de = QLabel(tieu_de)
         self.nhan_tieu_de.setObjectName("rong_tieu_de")
         self.nhan_tieu_de.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.nhan_tieu_de.setWordWrap(True)
+        self.nhan_tieu_de.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
 
         self.nhan_phu = QLabel(phu)
         self.nhan_phu.setObjectName("chu_mo")
         self.nhan_phu.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.nhan_phu.setWordWrap(True)
+        self.nhan_phu.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         self.nhan_phu.setVisible(bool(phu))
 
         self.nut = NutCoPhanHoi(nhan_nut)
         self.nut.setObjectName("nut_chinh")
         self.nut.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.nut.clicked.connect(self.da_bam)
         self.nut.setVisible(bool(nhan_nut))
 

@@ -274,12 +274,14 @@ def command_gui(library: Library, config: dict) -> int:
     theo_doi = None
     phim = None
     da_don = False
+    ytdlp_update_xong = threading.Event()
 
     def don_dep():
         nonlocal da_don
         if da_don:
             return
         da_don = True
+        ytdlp_update_xong.set()
         dong_ho_luu.stop()
         playback.save_state()
         cua_so.trang_tim.dung()
@@ -335,13 +337,16 @@ def command_gui(library: Library, config: dict) -> int:
         # yt-dlp da nap vao bo nho roi, doi nua chung la cach chac chan nhat de
         # hong kho hieu.
         def kiem_ytdlp():
-            from musicplayer.ytdlp_update import kiem_va_cap_nhat
+            try:
+                from musicplayer.ytdlp_update import kiem_va_cap_nhat
 
-            moi = kiem_va_cap_nhat(library.paths)
-            if moi:
-                logging.getLogger("musicplayer").info(
-                    "Da tai yt-dlp %s, se dung tu lan mo sau", moi
-                )
+                moi = kiem_va_cap_nhat(library.paths)
+                if moi:
+                    logging.getLogger("musicplayer").info(
+                        "Da tai yt-dlp %s, se dung tu lan mo sau", moi
+                    )
+            finally:
+                ytdlp_update_xong.set()
 
         # threading.Thread chu khong phai QThread: cong viec nay chi cham file va
         # mang, khong cham Qt hay SQLite. Gan de len QThread.run la mot cach hack
@@ -371,6 +376,9 @@ def command_gui(library: Library, config: dict) -> int:
         overlay.yeu_cau_hien_cua_so.connect(cua_so.show)
         overlay.yeu_cau_hien_cua_so.connect(cua_so.raise_)
         overlay.yeu_cau_hien_cua_so.connect(cua_so.activateWindow)
+        overlay.yeu_cau_doi_yeu_thich.connect(
+            lambda tid, yt: cua_so._on_doi_yeu_thich([tid], yt)
+        )
         playback.track_changed.connect(overlay.dat_bai)
         playback.state_changed.connect(overlay.dat_trang_thai)
         playback.position_changed.connect(overlay.dat_vi_tri)
@@ -507,7 +515,27 @@ def command_gui(library: Library, config: dict) -> int:
 
         threading.Thread(target=_chay, daemon=True, name="app-update-check").start()
 
+    def nap_truoc_ytdlp_nen():
+        if da_don:
+            return
+
+        def _chay():
+            # Doi kiem_ytdlp xong (toi da 12s) de khong tranh chap thu muc data/ytdlp
+            # luc dang giai nen ban moi, roi moi nap san yt_dlp o luong nen.
+            ytdlp_update_xong.wait(timeout=12)
+            if da_don:
+                return
+            try:
+                from musicplayer.youtube_source import _lay_yt_dlp
+
+                _lay_yt_dlp()
+            except Exception:
+                pass
+
+        threading.Thread(target=_chay, daemon=True, name="ytdlp-prewarm").start()
+
     QTimer.singleShot(0, khoi_dong_dich_vu_nen)
+    QTimer.singleShot(2500, nap_truoc_ytdlp_nen)
     QTimer.singleShot(3000, kiem_cap_nhat_nen)
 
     ma = app.exec()

@@ -1,18 +1,13 @@
-"""Trang Cai dat.
+"""Trang Cai dat theo bo cuc mot cot toi gian (khong dong khung card, khong chu IN HOA)."""
 
-Truoc ban nay ba cong tac chi sua duoc bang cach mo config.json bang tay -
-kha bat tien cho mot app da dong goi portable.
-
-Doi la luu ngay, khong co nut Luu. Mot nut Luu tao ra trang thai "da doi nhung
-chua luu" ma nguoi dung phai nho. Ngoai le: khoa API luu khi roi o, vi luu
-tung ky tu la vo nghia.
-"""
+from __future__ import annotations
 
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -34,11 +29,18 @@ from musicplayer.config import ghi_khoa, lay_token, load_config
 from musicplayer.library import Library
 from musicplayer.paths import thu_muc_app
 from musicplayer.ui.motion import CongTacBatTat, NutCoPhanHoi
-from musicplayer.ui.theme import SO_DO
+from musicplayer.ui.theme import (
+    SO_DO,
+    TEN_CHE_DO,
+    TEN_KIEU_NEN,
+    TEN_MAU_NHAN,
+    anh_xa_cau_hinh_mau,
+    anh_xa_kieu_nen,
+)
 
 
 class _LuongKiemTraCapNhat(QThread):
-    xong = Signal(object, str)  # (ThongTinCapNhat | None, loi)
+    xong = Signal(object, str)
 
     def __init__(self, token: str = "", parent=None):
         super().__init__(parent)
@@ -56,7 +58,7 @@ class _LuongKiemTraCapNhat(QThread):
 
 class _LuongTaiCapNhat(QThread):
     tien_trinh = Signal(int, int)
-    xong = Signal(bool, str)  # (ok, thong_diep)
+    xong = Signal(bool, str)
 
     def __init__(self, thong_tin: ThongTinCapNhat, token: str = "", parent=None):
         super().__init__(parent)
@@ -87,11 +89,7 @@ def doc_duoc(so_byte: int) -> str:
 
 
 def dung_luong_thu_muc(thu_muc: Path) -> tuple[int, int]:
-    """Tra ve (so file, tong byte).
-
-    Cong theo FILE THAT chu khong theo ban ghi database: file mo coi cung
-    chiem cho that, va do chinh la luc nguoi dung can biet de bam Don.
-    """
+    """Tra ve (so file, tong byte)."""
     so, tong = 0, 0
     if not Path(thu_muc).is_dir():
         return 0, 0
@@ -105,20 +103,18 @@ def dung_luong_thu_muc(thu_muc: Path) -> tuple[int, int]:
 class SettingsPage(QWidget):
     da_doi_thu_muc = Signal()
     da_don_thu_vien = Signal()
+    da_doi_giao_dien = Signal()
     yeu_cau_thoat_de_cap_nhat = Signal()
     tim_thay_cap_nhat = Signal(object)
 
     def __init__(self, library: Library, parent=None):
         super().__init__(parent)
         self.library = library
-        # Dung cac cong tac luc nap KHONG duoc dem theo mot lan ghi config.
         self._dang_nap = True
         self._da_nap_dung_luong = False
         self._thong_tin_cap_nhat: ThongTinCapNhat | None = None
         self._luong_kiem_tra: _LuongKiemTraCapNhat | None = None
         self._luong_tai_cap_nhat: _LuongTaiCapNhat | None = None
-        # Hai ham hoi trang thai, cua so chinh noi vao. Mac dinh khong chan:
-        # test va CLI khong co playback lan download manager.
         self._dang_phat = lambda: False
         self._dang_tai = lambda: False
 
@@ -129,23 +125,33 @@ class SettingsPage(QWidget):
         cuon = QScrollArea()
         cuon.setWidgetResizable(True)
         cuon.setFrameShape(QScrollArea.Shape.NoFrame)
+
         ben_trong = QWidget()
-        self._cot = QVBoxLayout(ben_trong)
-        self._cot.setContentsMargins(0, 0, SO_DO["le"], 0)
-        self._cot.setSpacing(SO_DO["le_lon"])
+        ben_trong.setObjectName("khung_cuon_ben_trong")
+        boc_giua = QHBoxLayout(ben_trong)
+        boc_giua.setContentsMargins(0, 4, SO_DO["le"], 16)
+
+        cot_gioi_han = QWidget()
+        cot_gioi_han.setObjectName("hop_trong")
+        cot_gioi_han.setMaximumWidth(680)
+        self._cot = QVBoxLayout(cot_gioi_han)
+        self._cot.setContentsMargins(0, 0, 0, 0)
+        self._cot.setSpacing(14)
+
+        boc_giua.addWidget(cot_gioi_han, 1)
+        boc_giua.addStretch(0)
         cuon.setWidget(ben_trong)
         goc.addWidget(cuon, 1)
 
         config = load_config(library.paths)
-        self._nhom_thu_vien()
+        self._nhom_giao_dien(config)
+        self._nhom_thu_vien(config)
         self._nhom_tai_nhac(config)
         self._nhom_tich_hop(config)
         self._nhom_ban_phim(config)
         self._nhom_cap_nhat(config)
         self._cot.addStretch(1)
 
-        # Khong quet thu muc nhac ngay trong __init__ de khoi dong app nhanh hon;
-        # chi quet khi nguoi dung that su mo trang Cai dat (showEvent / doi_muc).
         self._dang_nap = False
 
     def showEvent(self, event) -> None:
@@ -153,23 +159,25 @@ class SettingsPage(QWidget):
         if not self._da_nap_dung_luong:
             self.nap_lai_dung_luong()
 
-    # --- dung khoi ------------------------------------------------------
-
     def _the(self, tieu_de: str) -> QVBoxLayout:
+        if self._cot.count() > 0:
+            ke = QFrame()
+            ke.setObjectName("duong_ke_ngang")
+            ke.setFrameShape(QFrame.Shape.HLine)
+            self._cot.addWidget(ke)
+
         nhom = QVBoxLayout()
-        nhom.setContentsMargins(0, 0, 0, 0)
-        nhom.setSpacing(6)
+        nhom.setContentsMargins(0, 4, 0, 4)
+        nhom.setSpacing(10)
 
         nhan = QLabel(tieu_de)
-        nhan.setObjectName("tieu_de_nhom")
+        nhan.setObjectName("tieu_de_nhom_cai_dat")
         nhom.addWidget(nhan)
 
-        the = QWidget()
-        the.setObjectName("the_nhom")
-        trong = QVBoxLayout(the)
-        trong.setContentsMargins(SO_DO["le"], SO_DO["le"], SO_DO["le"], SO_DO["le"])
+        trong = QVBoxLayout()
+        trong.setContentsMargins(0, 0, 0, 0)
         trong.setSpacing(SO_DO["le_nho"])
-        nhom.addWidget(the)
+        nhom.addLayout(trong)
 
         self._cot.addLayout(nhom)
         return trong
@@ -180,6 +188,7 @@ class SettingsPage(QWidget):
         o = CongTacBatTat(nhan)
         o.setChecked(bool(bat))
         o.setCursor(Qt.CursorShape.PointingHandCursor)
+        o.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         o.toggled.connect(lambda v, k=khoa: self._ghi(k, bool(v)))
         trong.addWidget(o)
         if ghi_chu:
@@ -190,19 +199,13 @@ class SettingsPage(QWidget):
         return o
 
     def _nut(self, chu: str) -> QPushButton:
-        """Nut khong bao gio gian het chieu ngang.
-
-        QPushButton mac dinh co the gian. Nhan ben canh an di thi nut thanh
-        muc duy nhat trong hang va layout gian no ra thanh mot thanh chan
-        ngang the - da gap dung loi nay hai lan, mot o nut "Them nhac".
-        """
         n = NutCoPhanHoi(chu)
         n.setCursor(Qt.CursorShape.PointingHandCursor)
+        n.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         n.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         return n
 
     def _bao(self, chu: str) -> None:
-        """Dat chu cho dong ket qua, an di khi rong."""
         self.nhan_ket_qua_don.setText(chu)
         self.nhan_ket_qua_don.setVisible(bool(chu))
 
@@ -211,10 +214,112 @@ class SettingsPage(QWidget):
             return
         ghi_khoa(self.library.paths, khoa, gia_tri)
 
-    # --- bon nhom -------------------------------------------------------
+    def _nhom_giao_dien(self, config: dict) -> None:
+        trong = self._the("Giao diện")
+        che_do_luu, mau_luu = anh_xa_cau_hinh_mau(config)
 
-    def _nhom_thu_vien(self) -> None:
-        trong = self._the("THƯ VIỆN")
+        nhan_cd = QLabel("Chế độ màu")
+        nhan_cd.setObjectName("chu_vua")
+        trong.addWidget(nhan_cd)
+
+        self._nut_che_do: dict[str, QPushButton] = {}
+        hang_cd = QHBoxLayout()
+        hang_cd.setContentsMargins(0, 0, 0, 0)
+        hang_cd.setSpacing(SO_DO["le_nho"])
+        for khoa, nhan in TEN_CHE_DO.items():
+            nut = self._nut(nhan)
+            nut.setObjectName("nut_loc_nho")
+            nut.setCheckable(True)
+            nut.setChecked(khoa == che_do_luu)
+            nut.clicked.connect(lambda _=False, k=khoa: self._on_chon_che_do(k))
+            self._nut_che_do[khoa] = nut
+            hang_cd.addWidget(nut)
+        hang_cd.addStretch(1)
+        trong.addLayout(hang_cd)
+
+        nhan_mn = QLabel("Màu nhấn")
+        nhan_mn.setObjectName("chu_vua")
+        trong.addWidget(nhan_mn)
+
+        self._nut_mau_nhan: dict[str, QPushButton] = {}
+        hang_mn = QHBoxLayout()
+        hang_mn.setContentsMargins(0, 0, 0, 0)
+        hang_mn.setSpacing(SO_DO["le_nho"])
+        for khoa, nhan in TEN_MAU_NHAN.items():
+            nut = self._nut(nhan)
+            nut.setObjectName("nut_loc_nho")
+            nut.setCheckable(True)
+            nut.setChecked(khoa == mau_luu)
+            nut.clicked.connect(lambda _=False, k=khoa: self._on_chon_mau_nhan(k))
+            self._nut_mau_nhan[khoa] = nut
+            hang_mn.addWidget(nut)
+        hang_mn.addStretch(1)
+        trong.addLayout(hang_mn)
+
+        # Tuong thich nguoc ten thuoc tinh cu cho test.
+        self._nut_theme: dict[str, QPushButton] = {
+            "obsidian": self._nut_mau_nhan["cobalt"],
+            "violet": self._nut_mau_nhan["violet"],
+            "emerald": self._nut_mau_nhan["emerald"],
+            "amber": self._nut_mau_nhan["amber"],
+            "rose": self._nut_mau_nhan["coral"],
+        }
+
+        self.cong_tac_mau_dong = self._cong_tac(
+            trong,
+            "Nhuộm nền Đang phát và điểm nhấn theo ảnh bìa",
+            "mau_nhan_tu_dong",
+            config.get("mau_nhan_tu_dong", True),
+            "Tạo nền Apple Music Blur và ánh sáng nhẹ theo ảnh bìa bài đang phát.",
+        )
+        self.cong_tac_mau_dong.toggled.connect(lambda _: self.da_doi_giao_dien.emit())
+
+        kieu_nen_luu = anh_xa_kieu_nen(config)
+        nhan_kn = QLabel("Hiệu ứng nền")
+        nhan_kn.setObjectName("chu_vua")
+        trong.addWidget(nhan_kn)
+
+        self._nut_kieu_nen: dict[str, QPushButton] = {}
+        hang_kn = QHBoxLayout()
+        hang_kn.setContentsMargins(0, 0, 0, 0)
+        hang_kn.setSpacing(SO_DO["le_nho"])
+        for khoa, nhan in TEN_KIEU_NEN.items():
+            nut = self._nut(nhan)
+            nut.setObjectName("nut_loc_nho")
+            nut.setCheckable(True)
+            nut.setChecked(khoa == kieu_nen_luu)
+            nut.clicked.connect(lambda _=False, k=khoa: self._on_chon_kieu_nen(k))
+            self._nut_kieu_nen[khoa] = nut
+            hang_kn.addWidget(nut)
+        hang_kn.addStretch(1)
+        trong.addLayout(hang_kn)
+
+    def _on_chon_che_do(self, khoa: str) -> None:
+        for k, nut in self._nut_che_do.items():
+            nut.blockSignals(True)
+            nut.setChecked(k == khoa)
+            nut.blockSignals(False)
+        self._ghi("che_do_mau", khoa)
+        self.da_doi_giao_dien.emit()
+
+    def _on_chon_mau_nhan(self, khoa: str) -> None:
+        for k, nut in self._nut_mau_nhan.items():
+            nut.blockSignals(True)
+            nut.setChecked(k == khoa)
+            nut.blockSignals(False)
+        self._ghi("mau_nhan", khoa)
+        self.da_doi_giao_dien.emit()
+
+    def _on_chon_kieu_nen(self, khoa: str) -> None:
+        for k, nut in self._nut_kieu_nen.items():
+            nut.blockSignals(True)
+            nut.setChecked(k == khoa)
+            nut.blockSignals(False)
+        self._ghi("kieu_nen", khoa)
+        self.da_doi_giao_dien.emit()
+
+    def _nhom_thu_vien(self, config: dict) -> None:
+        trong = self._the("Thư viện")
 
         self.nhan_thu_muc = QLabel(str(self.library.paths.music_dir))
         self.nhan_thu_muc.setObjectName("duong_dan")
@@ -238,7 +343,6 @@ class SettingsPage(QWidget):
         self.nhan_ket_qua_don = QLabel("")
         self.nhan_ket_qua_don.setObjectName("chu_mo")
         self.nhan_ket_qua_don.setWordWrap(True)
-        # Nhan rong van chiem chieu cao, de the hut ra mot khoang trong.
         self.nhan_ket_qua_don.setVisible(False)
 
         hang_don = QHBoxLayout()
@@ -248,8 +352,16 @@ class SettingsPage(QWidget):
         trong.addLayout(hang_don)
         trong.addWidget(self.nhan_ket_qua_don)
 
+        self.cong_tac_xao_tron_khi_mo = self._cong_tac(
+            trong,
+            "Xáo trộn ngẫu nhiên danh sách bài hát mỗi khi mở lại app",
+            "xao_tron_khi_mo",
+            config.get("xao_tron_khi_mo", True),
+            "Mỗi lần khởi động lại Mousike, thứ tự bài hát sẽ được đảo mới để bài đầu tiên luôn khác.",
+        )
+
     def _nhom_tai_nhac(self, config: dict) -> None:
-        trong = self._the("TẢI NHẠC")
+        trong = self._the("Tải nhạc")
 
         self.o_khoa_api = QLineEdit(config.get("youtube_api_key", ""))
         self.o_khoa_api.setEchoMode(QLineEdit.EchoMode.Password)
@@ -282,7 +394,7 @@ class SettingsPage(QWidget):
         )
 
     def _nhom_tich_hop(self, config: dict) -> None:
-        trong = self._the("TÍCH HỢP")
+        trong = self._the("Tích hợp")
 
         self.cong_tac_server = self._cong_tac(
             trong,
@@ -304,8 +416,6 @@ class SettingsPage(QWidget):
         hang.setSpacing(SO_DO["le_nho"])
         hang.addWidget(self.nut_sao_token)
         hang.addWidget(self.nhan_token, 100)
-        # Nhan ben canh an di thi nut thanh muc duy nhat trong hang va layout
-        # gian no het chieu ngang. Da gap dung loi nay o nut "Them nhac".
         hang.addStretch(1)
         trong.addLayout(hang)
 
@@ -325,7 +435,7 @@ class SettingsPage(QWidget):
         )
 
     def _nhom_ban_phim(self, config: dict) -> None:
-        trong = self._the("BÀN PHÍM")
+        trong = self._the("Bàn phím")
         self.cong_tac_media = self._cong_tac(
             trong,
             "Dùng phím media toàn máy",
@@ -336,7 +446,7 @@ class SettingsPage(QWidget):
         )
 
     def _nhom_cap_nhat(self, config: dict) -> None:
-        trong = self._the("CẬP NHẬT ỨNG DỤNG")
+        trong = self._the("Cập nhật ứng dụng")
 
         self.nhan_phien_ban = QLabel(f"Phiên bản hiện tại: v{PHIEN_BAN}")
         self.nhan_phien_ban.setObjectName("duong_dan")
@@ -379,8 +489,6 @@ class SettingsPage(QWidget):
         ghi_chu.setObjectName("chu_mo")
         ghi_chu.setWordWrap(True)
         trong.addWidget(ghi_chu)
-
-    # --- hanh dong ------------------------------------------------------
 
     def _on_luu_github_token(self) -> None:
         self._ghi("github_token", self.o_github_token.text().strip())
@@ -498,14 +606,11 @@ class SettingsPage(QWidget):
         self.nhan_dung_luong.setText(f"{so} file · {doc_duoc(tong)}")
         self.nhan_thu_muc.setText(str(self.library.paths.music_dir))
 
-    # --- doi thu muc ----------------------------------------------------
-
     def dat_nguon_chan(self, dang_phat, dang_tai) -> None:
         self._dang_phat = dang_phat
         self._dang_tai = dang_tai
 
     def ly_do_khong_doi_duoc(self) -> str:
-        """Hai luat chan, kiem truoc khi mo hop thoai chon thu muc."""
         if self._dang_phat():
             return "Đang phát nhạc. Dừng nhạc rồi hãy đổi thư mục."
         if self._dang_tai():
@@ -513,12 +618,6 @@ class SettingsPage(QWidget):
         return ""
 
     def doi_thu_muc(self, duong: str) -> str:
-        """Tra chuoi rong neu xong, nguoc lai la ly do.
-
-        Thu tu bat buoc: chuyen file XONG roi moi gan AppPaths moi. Gan truoc
-        ma chuyen hong thi app tro vao thu muc khong co gi, va thu vien trong
-        nhu mat sach.
-        """
         from musicplayer.chuyen_thu_muc import chuyen
         from musicplayer.paths import ap_dung_music_dir
 

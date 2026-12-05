@@ -28,6 +28,7 @@ class Player(QObject):
         self._player.setAudioOutput(self._audio)
         self._state = "stopped"
         self._vi_tri_cho_ms: int | None = None
+        self._playback_rate = 1.0
 
         self._player.positionChanged.connect(self.position_changed)
         self._player.durationChanged.connect(self.duration_changed)
@@ -110,6 +111,15 @@ class Player(QObject):
                 QtAudio.VolumeScale.LinearVolumeScale,
             )
         )
+
+    def set_playback_rate(self, rate: float) -> None:
+        toc_do = max(0.5, min(2.5, float(rate)))
+        self._playback_rate = toc_do
+        self._player.setPlaybackRate(toc_do)
+
+    @property
+    def playback_rate(self) -> float:
+        return self._playback_rate
 
     @property
     def position_ms(self) -> int:

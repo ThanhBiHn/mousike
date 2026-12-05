@@ -253,3 +253,43 @@ def test_bat_dau_don_thu_muc_tmp_mo_coi(bo):
     m.bat_dau()
 
     assert not (bo.paths.music_dir / ".tmp").exists()
+
+
+def test_dieu_phoi_hang_doi_rong_khong_phat_hang_doi_doi(bo):
+    m = tao_manager(bo, SourceGia())
+    so_lan = []
+    m.hang_doi_doi.connect(lambda: so_lan.append(1))
+    m.dieu_phoi()
+    assert so_lan == []
+
+
+def test_worker_loc_trung_va_tiet_che_tien_trinh(qapp, tmp_path, monkeypatch):
+    gio = [10.0]
+    monkeypatch.setattr("musicplayer.downloader.time.monotonic", lambda: gio[0])
+
+    class SourceTienTrinh:
+        def download(self, video_id, music_dir, covers_dir, clients, progress_hooks=None):
+            hook = (progress_hooks or [])[0]
+            hook({"status": "downloading", "downloaded_bytes": 0, "total_bytes": 100})
+            gio[0] = 10.2
+            for _ in range(50):
+                hook({"status": "downloading", "downloaded_bytes": 50, "total_bytes": 100})
+            gio[0] = 10.25
+            for pt in range(51, 100):
+                hook({"status": "downloading", "downloaded_bytes": pt, "total_bytes": 100})
+            hook({"status": "downloading", "downloaded_bytes": 100, "total_bytes": 100})
+            return DownloadResult(
+                video_id=video_id,
+                title=f"Ten {video_id}",
+                artist="Ca si",
+                duration_sec=200,
+                file_path=Path(music_dir) / "Ca si" / f"Ten {video_id} [{video_id}].m4a",
+                cover_path=None,
+            )
+
+    worker = TaiWorker(SourceTienTrinh(), tmp_path, tmp_path, ["tv"])
+    da_phat = []
+    worker.tien_trinh.connect(lambda muc_id, pt: da_phat.append((muc_id, pt)))
+    worker.tai(7, "v7")
+
+    assert da_phat == [(7, 0), (7, 50), (7, 100)]

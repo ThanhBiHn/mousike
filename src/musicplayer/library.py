@@ -1,7 +1,8 @@
 import re
+import shutil
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from musicplayer.metadata import strip_accents
@@ -14,7 +15,7 @@ from musicplayer.paths import AppPaths
 # Noi long hon se nhan nham "[remix]" hay "[live2024]" la video ID.
 _VIDEO_ID_TRONG_TEN = re.compile(r"\[([A-Za-z0-9_\-]{11})\]\s*$")
 
-DUOI_NHAC = {".m4a", ".mp3", ".opus", ".webm", ".ogg"}
+DUOI_NHAC = {".m4a", ".mp3", ".flac", ".wav", ".opus", ".webm", ".ogg"}
 
 
 def video_id_tu_ten_file(ten: str) -> str | None:
@@ -79,6 +80,7 @@ class Track(NewTrack):
     added_at: str
     last_played_at: str | None = None
     is_favorite: bool = False
+    play_count: int = 0
 
 
 @dataclass
@@ -132,6 +134,11 @@ class Library:
         if "is_favorite" not in cot:
             self._conn.execute(
                 "ALTER TABLE tracks ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0"
+            )
+            da_sua = True
+        if "play_count" not in cot:
+            self._conn.execute(
+                "ALTER TABLE tracks ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0"
             )
             da_sua = True
         if da_sua:
@@ -188,6 +195,7 @@ class Library:
             added_at=row["added_at"],
             last_played_at=row["last_played_at"],
             is_favorite=bool(row["is_favorite"]),
+            play_count=int(row["play_count"]) if "play_count" in row.keys() else 0,
         )
 
     def search(self, query: str) -> list[Track]:
@@ -244,7 +252,7 @@ class Library:
 
     def mark_played(self, track_id: int) -> None:
         self._conn.execute(
-            "UPDATE tracks SET last_played_at = ? WHERE id = ?",
+            "UPDATE tracks SET last_played_at = ?, play_count = play_count + 1 WHERE id = ?",
             (datetime.now(timezone.utc).isoformat(), track_id),
         )
         self._conn.commit()
@@ -397,6 +405,114 @@ class Library:
             (playlist_id,),
         ).fetchall()
         return [self._to_track(row) for row in rows]
+
+    # --- Smart Playlists, Thong ke & Xuat Playlist -------------------------
+
+    def smart_nghe_nhieu_nhat(self, limit: int = 50) -> list[Track]:
+        rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE play_count > 0
+               ORDER BY play_count DESC, last_played_at DESC
+               LIMIT ?""",
+            (int(limit),),
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
+
+    def smart_moi_them(self, so_ngay: int = 30) -> list[Track]:
+        moc = (
+            datetime.now(timezone.utc) - timedelta(days=max(1, int(so_ngay)))
+        ).isoformat()
+        rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE added_at >= ?
+               ORDER BY added_at DESC""",
+            (moc,),
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
+
+    def smart_chua_nghe(self) -> list[Track]:
+        rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE play_count = 0 AND last_played_at IS NULL
+               ORDER BY added_at DESC"""
+        ).fetchall()
+        return [self._to_track(row) for row in rows]
+
+    def thong_ke_thu_vien(self) -> dict:
+        tong = self._conn.execute(
+            """SELECT COUNT(*) AS tong_bai,
+                      COALESCE(SUM(duration_sec), 0) AS tong_giay,
+                      COALESCE(SUM(play_count), 0) AS tong_luot,
+                      COALESCE(SUM(is_favorite), 0) AS so_yeu_thich
+               FROM tracks"""
+        ).fetchone()
+        top_bai_rows = self._conn.execute(
+            """SELECT * FROM tracks
+               WHERE play_count > 0
+               ORDER BY play_count DESC, last_played_at DESC
+               LIMIT 5"""
+        ).fetchall()
+        top_ns_rows = self._conn.execute(
+            """SELECT artist,
+                      COALESCE(SUM(play_count), 0) AS tong_luot,
+                      COUNT(*) AS so_bai
+               FROM tracks
+               GROUP BY artist
+               ORDER BY tong_luot DESC, so_bai DESC
+               LIMIT 5"""
+        ).fetchall()
+        return {
+            "tong_bai": int(tong["tong_bai"]),
+            "tong_thoi_luong_giay": int(tong["tong_giay"]),
+            "tong_luot_phat": int(tong["tong_luot"]),
+            "so_yeu_thich": int(tong["so_yeu_thich"]),
+            "top_bai": [self._to_track(r) for r in top_bai_rows],
+            "top_nghe_si": [
+                (r["artist"], int(r["tong_luot"]), int(r["so_bai"]))
+                for r in top_ns_rows
+            ],
+        }
+
+    def xuat_playlist_m3u(self, tracks: list[Track], tep_dich: Path) -> int:
+        """Xuat danh sach bai hat ra file .m3u dung duong dan tuyet doi."""
+        dich = Path(tep_dich)
+        dich.parent.mkdir(parents=True, exist_ok=True)
+        cac_dong = ["#EXTM3U"]
+        so_bai = 0
+        for track in tracks:
+            tep_nguon = (self.paths.music_dir / track.file_path).resolve()
+            if not tep_nguon.is_file():
+                continue
+            cac_dong.append(
+                f"#EXTINF:{int(track.duration_sec)},{track.artist} - {track.title}"
+            )
+            cac_dong.append(str(tep_nguon))
+            so_bai += 1
+        dich.write_text("\n".join(cac_dong) + "\n", encoding="utf-8")
+        return so_bai
+
+    def xuat_playlist_ra_thu_muc(
+        self, tracks: list[Track], thu_muc_dich: Path
+    ) -> tuple[int, Path]:
+        """Chep file nhac va tao playlist.m3u tuong doi de mang di hoac cam USB."""
+        thu_muc = Path(thu_muc_dich)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        cac_dong = ["#EXTM3U"]
+        so_bai = 0
+        for i, track in enumerate(tracks, start=1):
+            tep_nguon = (self.paths.music_dir / track.file_path).resolve()
+            if not tep_nguon.is_file():
+                continue
+            ten_file = f"{i:02d} - {tep_nguon.name}"
+            shutil.copy2(tep_nguon, thu_muc / ten_file)
+            cac_dong.append(
+                f"#EXTINF:{int(track.duration_sec)},{track.artist} - {track.title}"
+            )
+            cac_dong.append(ten_file)
+            so_bai += 1
+        tep_m3u = thu_muc / "playlist.m3u"
+        tep_m3u.write_text("\n".join(cac_dong) + "\n", encoding="utf-8")
+        return so_bai, tep_m3u
 
     def cleanup_orphans(self) -> KetQuaDon:
         """Don hai chieu, nhung KHONG BAO GIO xoa file nhac.

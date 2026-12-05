@@ -38,3 +38,16 @@ def test_lay_bo_goc_dung_kich_thuoc_va_co_goc_trong_suot(qapp, tmp_path):
     assert pm.width() == 160 and pm.height() == 90
     # Goc tren-trai (0, 0) phai trong suot do da bo goc
     assert pm.toImage().pixelColor(0, 0).alpha() == 0
+
+
+def test_lay_bat_dong_bo_nap_nen_va_phat_da_nap(qtbot, tmp_path):
+    _ghi_anh(tmp_path, "bia.png")
+    cache = BoNhoDemAnhBia(tmp_path)
+    assert cache.lay_bat_dong_bo("khong-ton-tai.png", 44) is None
+
+    with qtbot.waitSignal(cache.da_nap, timeout=5000):
+        assert cache.lay_bat_dong_bo("bia.png", 44) is None
+
+    pm = cache.lay_bat_dong_bo("bia.png", 44)
+    assert pm is not None
+    assert not pm.isNull()

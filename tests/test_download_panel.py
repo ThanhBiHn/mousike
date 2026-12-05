@@ -143,3 +143,13 @@ def test_hang_doi_rong_thi_hien_loi_nhan_chu_khong_phai_o_den(bang):
 def test_co_muc_thi_hien_danh_sach(bang):
     bang.dat_muc([lam_muc(1)])
     assert bang.chong.currentWidget() is bang.danh_sach
+
+
+def test_dat_tien_trinh_bo_qua_phan_tram_trung_va_chi_ban_mot_hang(bang):
+    bang.dat_muc([lam_muc(5, status=TrangThai.DANG_TAI), lam_muc(6)])
+    su_kien = []
+    bang._model.dataChanged.connect(lambda tl, br, *_: su_kien.append(tl.row()))
+    bang.dat_tien_trinh(5, 40)
+    bang.dat_tien_trinh(5, 40)
+    assert su_kien == [0]
+    assert "40" in bang.chu_cho_hang(0)

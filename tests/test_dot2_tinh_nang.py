@@ -215,7 +215,7 @@ def test_main_window_sap_xep_va_loc_yeu_thich(qtbot, tmp_path):
     assert tl_hien == [300, 240, 180]
 
     # Loc Yeu thich khi chua co bai nao -> hien trang thai rong
-    win.nut_loc_yeu_thich.setChecked(True)
+    win.nut_pill["yeu_thich"].click()
     assert win.danh_sach.model().rowCount() == 0
     assert "yêu thích" in win.rong_thu_vien.nhan_tieu_de.text().lower()
 
@@ -238,7 +238,6 @@ def test_main_window_sua_bai_cap_nhat_ca_thanh_duoi_va_sidebar(qtbot, tmp_path):
     assert win.sua_thong_tin_bai(tracks[0].id, "Ten Moi Dep", "Nghe Si Moi") is True
     assert "Ten Moi Dep" in win.thanh_duoi.nhan_ten.text()
     assert "Nghe Si Moi" in win.thanh_duoi.nhan_nghe_si.text()
-    assert "Ten Moi Dep" in win.sidebar.ten_the.text()
 
 
 def test_main_window_phim_tat_va_khong_chan_khi_go_chu(qtbot, tmp_path):

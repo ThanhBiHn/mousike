@@ -206,12 +206,30 @@ def test_nut_phat_dung_hinh_tron(qtbot, tmp_path):
     assert thanh.nut_phat.width() == thanh.nut_phat.height() == 38
 
 
-def test_nut_dieu_khien_khong_nhan_tieu_diem(bar):
-    """Khung tieu diem net dut quanh nut dieu khien trong nhu mot loi ve."""
+def test_nut_dieu_khien_co_tab_focus_va_accessible_name(bar, qtbot):
+    """Cac nut dieu khien phai dieu huong duoc bang phim Tab va co nhan tiep can."""
     from PySide6.QtCore import Qt
 
-    for nut in (bar.nut_truoc, bar.nut_phat, bar.nut_sau, bar.nut_lap, bar.nhan_loa):
-        assert nut.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert bar.height() == 76
+    for nut in (
+        bar.nut_ngau_nhien,
+        bar.nut_truoc,
+        bar.nut_phat,
+        bar.nut_sau,
+        bar.nut_lap,
+        bar.nhan_loa,
+        bar.nut_yeu_thich,
+        bar.nut_loi,
+        bar.nut_hang_doi,
+        bar.nut_phong_to,
+    ):
+        assert nut.focusPolicy() == Qt.FocusPolicy.TabFocus
+        assert nut.accessibleName().strip() != ""
+
+    bar.dat_bai(make_track())
+    with qtbot.waitSignal(bar.yeu_cau_doi_yeu_thich, timeout=1000) as bat_tim:
+        bar.nut_yeu_thich.click()
+    assert bat_tim.args == [1, True]
 
 
 def test_bam_loa_tat_roi_bat_lai_dung_am_luong_cu(bar):

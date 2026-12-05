@@ -281,4 +281,220 @@ def ve_icon_vector(
                 QPointF(cx + 5.2 * s, cy + dy_o),
             )
 
+    elif ten == "loi":
+        # Bieu tuong loi bai hat: 3 dong chu + dau not nhac nho o goc duoi-phai
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx - 5.2 * s, cy - 3.8 * s), QPointF(cx + 5.2 * s, cy - 3.8 * s))
+        painter.drawLine(QPointF(cx - 5.2 * s, cy), QPointF(cx + 3.2 * s, cy))
+        painter.drawLine(QPointF(cx - 5.2 * s, cy + 3.8 * s), QPointF(cx + 0.6 * s, cy + 3.8 * s))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawEllipse(QRectF(cx + 2.4 * s, cy + 2.0 * s, 3.6 * s, 3.6 * s))
+
+    elif ten == "hang_doi":
+        # Tam giac play nho ben trai + 3 thanh danh sach sap phat
+        diem = [
+            QPointF(cx - 5.6 * s, cy - 5.2 * s),
+            QPointF(cx - 1.4 * s, cy - 2.9 * s),
+            QPointF(cx - 5.6 * s, cy - 0.6 * s),
+        ]
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawPath(_tam_giac_bo_goc(diem, 0.7 * s))
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx + 0.5 * s, cy - 2.9 * s), QPointF(cx + 5.6 * s, cy - 2.9 * s))
+        painter.drawLine(QPointF(cx - 5.2 * s, cy + 1.0 * s), QPointF(cx + 5.6 * s, cy + 1.0 * s))
+        painter.drawLine(QPointF(cx - 5.2 * s, cy + 4.4 * s), QPointF(cx + 5.6 * s, cy + 4.4 * s))
+
+    elif ten == "phong_to":
+        # Hai mui ten cheo mo rong toan man hinh Dang phat
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        g1 = QPainterPath()
+        g1.moveTo(cx + 0.8 * s, cy - 4.8 * s)
+        g1.lineTo(cx + 4.8 * s, cy - 4.8 * s)
+        g1.lineTo(cx + 4.8 * s, cy - 0.8 * s)
+        painter.drawPath(g1)
+        painter.drawLine(QPointF(cx + 1.2 * s, cy - 1.2 * s), QPointF(cx + 4.8 * s, cy - 4.8 * s))
+        g2 = QPainterPath()
+        g2.moveTo(cx - 0.8 * s, cy + 4.8 * s)
+        g2.lineTo(cx - 4.8 * s, cy + 4.8 * s)
+        g2.lineTo(cx - 4.8 * s, cy + 0.8 * s)
+        painter.drawPath(g2)
+        painter.drawLine(QPointF(cx - 1.2 * s, cy + 1.2 * s), QPointF(cx - 4.8 * s, cy + 4.8 * s))
+
+    elif ten in ("tim", "tim_day"):
+        trai_tim = QPainterPath()
+        trai_tim.moveTo(cx, cy + 5.2 * s)
+        trai_tim.cubicTo(
+            cx - 7.0 * s, cy + 1.0 * s,
+            cx - 6.6 * s, cy - 5.2 * s,
+            cx - 2.6 * s, cy - 5.2 * s,
+        )
+        trai_tim.cubicTo(
+            cx - 0.8 * s, cy - 5.2 * s,
+            cx, cy - 3.2 * s,
+            cx, cy - 2.5 * s,
+        )
+        trai_tim.cubicTo(
+            cx, cy - 3.2 * s,
+            cx + 0.8 * s, cy - 5.2 * s,
+            cx + 2.6 * s, cy - 5.2 * s,
+        )
+        trai_tim.cubicTo(
+            cx + 6.6 * s, cy - 5.2 * s,
+            cx + 7.0 * s, cy + 1.0 * s,
+            cx, cy + 5.2 * s,
+        )
+        trai_tim.closeSubpath()
+        if ten == "tim_day":
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(mau))
+        else:
+            painter.setPen(_net(mau, 1.5 * s))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(trai_tim)
+
+    elif ten == "hamburger":
+        painter.setPen(_net(mau, 1.65 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for dy in (-4.2 * s, 0.0, 4.2 * s):
+            painter.drawLine(QPointF(cx - 5.5 * s, cy + dy), QPointF(cx + 5.5 * s, cy + dy))
+
+    elif ten == "lui":
+        painter.setPen(_net(mau, 1.7 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        p = QPainterPath()
+        p.moveTo(cx + 2.4 * s, cy - 4.8 * s)
+        p.lineTo(cx - 2.6 * s, cy)
+        p.lineTo(cx + 2.4 * s, cy + 4.8 * s)
+        painter.drawPath(p)
+
+    elif ten == "toi":
+        painter.setPen(_net(mau, 1.7 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        p = QPainterPath()
+        p.moveTo(cx - 2.4 * s, cy - 4.8 * s)
+        p.lineTo(cx + 2.6 * s, cy)
+        p.lineTo(cx - 2.4 * s, cy + 4.8 * s)
+        painter.drawPath(p)
+
+    elif ten == "them":
+        painter.setPen(_net(mau, 1.7 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx - 4.8 * s, cy), QPointF(cx + 4.8 * s, cy))
+        painter.drawLine(QPointF(cx, cy - 4.8 * s), QPointF(cx, cy + 4.8 * s))
+
+    elif ten == "thong_ke":
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawRoundedRect(QRectF(cx - 5.2 * s, cy - 0.5 * s, 2.5 * s, 5.5 * s), 1.0 * s, 1.0 * s)
+        painter.drawRoundedRect(QRectF(cx - 1.25 * s, cy - 4.8 * s, 2.5 * s, 9.8 * s), 1.0 * s, 1.0 * s)
+        painter.drawRoundedRect(QRectF(cx + 2.7 * s, cy - 2.5 * s, 2.5 * s, 7.5 * s), 1.0 * s, 1.0 * s)
+
+    elif ten == "len_man_hinh":
+        painter.setPen(_net(mau, 1.7 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        p = QPainterPath()
+        p.moveTo(cx - 4.6 * s, cy + 2.2 * s)
+        p.lineTo(cx, cy - 2.4 * s)
+        p.lineTo(cx + 4.6 * s, cy + 2.2 * s)
+        painter.drawPath(p)
+
+    elif ten == "xuong_man_hinh":
+        painter.setPen(_net(mau, 1.7 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        p = QPainterPath()
+        p.moveTo(cx - 4.6 * s, cy - 2.2 * s)
+        p.lineTo(cx, cy + 2.4 * s)
+        p.lineTo(cx + 4.6 * s, cy - 2.2 * s)
+        painter.drawPath(p)
+
+    elif ten == "ba_cham":
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        r = 1.25 * s
+        for dy in (-4.2 * s, 0.0, 4.2 * s):
+            painter.drawEllipse(QPointF(cx, cy + dy), r, r)
+
+    elif ten == "playlist":
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx - 5.5 * s, cy - 3.8 * s), QPointF(cx + 4.8 * s, cy - 3.8 * s))
+        painter.drawLine(QPointF(cx - 5.5 * s, cy), QPointF(cx + 1.5 * s, cy))
+        painter.drawLine(QPointF(cx - 5.5 * s, cy + 3.8 * s), QPointF(cx + 0.2 * s, cy + 3.8 * s))
+        painter.drawLine(QPointF(cx + 3.6 * s, cy + 4.0 * s), QPointF(cx + 3.6 * s, cy - 0.8 * s))
+        painter.drawLine(QPointF(cx + 3.6 * s, cy - 0.8 * s), QPointF(cx + 6.0 * s, cy - 0.2 * s))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawEllipse(QPointF(cx + 2.5 * s, cy + 4.2 * s), 1.6 * s, 1.3 * s)
+
+    elif ten == "thu_nho_cua_so":
+        painter.setPen(_net(mau, 1.5 * s))
+        painter.drawLine(QPointF(cx - 4.5 * s, cy), QPointF(cx + 4.5 * s, cy))
+
+    elif ten == "phong_to_cua_so":
+        painter.setPen(_net(mau, 1.4 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(cx - 4.2 * s, cy - 4.2 * s, 8.4 * s, 8.4 * s), 1.4 * s, 1.4 * s)
+
+    elif ten == "khoi_phuc_cua_so":
+        painter.setPen(_net(mau, 1.35 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(cx - 4.2 * s, cy - 2.2 * s, 6.4 * s, 6.4 * s), 1.0 * s, 1.0 * s)
+        p = QPainterPath()
+        p.moveTo(cx - 2.2 * s, cy - 2.2 * s)
+        p.lineTo(cx - 2.2 * s, cy - 4.2 * s)
+        p.lineTo(cx + 4.2 * s, cy - 4.2 * s)
+        p.lineTo(cx + 4.2 * s, cy + 2.2 * s)
+        p.lineTo(cx + 2.2 * s, cy + 2.2 * s)
+        painter.drawPath(p)
+
+    elif ten == "nhac":
+        painter.setPen(_net(mau, 1.5 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx - 1.5 * s, cy + 3.5 * s), QPointF(cx - 1.5 * s, cy - 4.2 * s))
+        painter.drawLine(QPointF(cx + 4.2 * s, cy + 2.5 * s), QPointF(cx + 4.2 * s, cy - 5.2 * s))
+        painter.drawLine(QPointF(cx - 1.5 * s, cy - 4.2 * s), QPointF(cx + 4.2 * s, cy - 5.2 * s))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(mau))
+        painter.drawEllipse(QPointF(cx - 3.2 * s, cy + 3.8 * s), 2.1 * s, 1.7 * s)
+        painter.drawEllipse(QPointF(cx + 2.5 * s, cy + 2.8 * s), 2.1 * s, 1.7 * s)
+
+    elif ten == "gan_day":
+        painter.setPen(_net(mau, 1.5 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(cx, cy), 5.4 * s, 5.4 * s)
+        painter.drawLine(QPointF(cx, cy - 3.0 * s), QPointF(cx, cy))
+        painter.drawLine(QPointF(cx, cy), QPointF(cx + 2.4 * s, cy + 1.5 * s))
+
+    elif ten == "tai":
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(cx, cy - 4.8 * s), QPointF(cx, cy + 2.2 * s))
+        p = QPainterPath()
+        p.moveTo(cx - 3.2 * s, cy - 0.8 * s)
+        p.lineTo(cx, cy + 2.4 * s)
+        p.lineTo(cx + 3.2 * s, cy - 0.8 * s)
+        painter.drawPath(p)
+        painter.drawLine(QPointF(cx - 4.6 * s, cy + 4.8 * s), QPointF(cx + 4.6 * s, cy + 4.8 * s))
+
+    elif ten == "cai_dat":
+        painter.setPen(_net(mau, 1.5 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(cx, cy), 2.4 * s, 2.4 * s)
+        for i in range(6):
+            goc = i * math.pi / 3.0
+            p1 = QPointF(cx + 3.8 * s * math.cos(goc), cy + 3.8 * s * math.sin(goc))
+            p2 = QPointF(cx + 5.6 * s * math.cos(goc), cy + 5.6 * s * math.sin(goc))
+            painter.drawLine(p1, p2)
+
+    elif ten == "tim_kiem":
+        painter.setPen(_net(mau, 1.55 * s))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(cx - 1.2 * s, cy - 1.2 * s), 4.0 * s, 4.0 * s)
+        painter.drawLine(QPointF(cx + 1.8 * s, cy + 1.8 * s), QPointF(cx + 5.2 * s, cy + 5.2 * s))
+
     painter.restore()

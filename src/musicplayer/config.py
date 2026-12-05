@@ -29,6 +29,17 @@ DEFAULTS = {
     "mini_overlay_enabled": True,
     # Che do hien thi thu vien: False = danh sach, True = luoi anh bia.
     "che_do_luoi": False,
+    # Giao dien theo ytm-rs: che do mau (he_thong/toi/sang), mau nhan va trang thai sidebar.
+    "che_do_mau": "he_thong",
+    "mau_nhan": "coral",
+    "kieu_nen": "mesh_dong",
+    "tab_dang_phat": "sap_phat",
+    "sidebar_thu_gon": False,
+    # Khoa cu giu lai de tuong thich nguoc khi doc config cu.
+    "theme": "obsidian",
+    "mau_nhan_tu_dong": True,
+    # Xao tron ngau nhien danh sach bai hat moi khi mo lai app.
+    "xao_tron_khi_mo": True,
     # Token GitHub tuy chon (chi can neu kho GitHub de che do rieng tu khi tu cap nhat).
     "github_token": "",
 }

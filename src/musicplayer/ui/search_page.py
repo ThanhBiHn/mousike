@@ -28,7 +28,11 @@ from musicplayer.ui.empty_state import TrangThaiRong
 from musicplayer.ui.motion import NutCoPhanHoi
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
-from musicplayer.url_parse import url_danh_sach_tu_text, video_id_tu_url
+from musicplayer.url_parse import (
+    url_danh_sach_tu_text,
+    url_nguon_ngoai_tu_text,
+    video_id_tu_url,
+)
 from musicplayer.youtube_source import MAX_DANH_SACH, YouTubeSource, filter_results
 
 VAI_TRO_KET_QUA = Qt.ItemDataRole.UserRole + 1
@@ -184,6 +188,8 @@ class SearchPage(QWidget):
     """
 
     da_xep_hang = Signal()
+    yeu_cau_nhap_cuc_bo = Signal()
+    yeu_cau_mo_cai_dat = Signal()
 
     # Tin hieu nay la cach DUY NHAT dung de nho worker lam viec.
     # Goi thang self.worker.tim(...) se chay ngay tren luong giao dien du
@@ -201,19 +207,31 @@ class SearchPage(QWidget):
         self._xep_hang_nhieu = xep_hang_nhieu
 
         self.o_tim = QLineEdit()
-        self.o_tim.setPlaceholderText("Tên bài hát, link video hoặc link playlist...")
+        self.o_tim.setPlaceholderText(
+            "Tên bài hát, link YouTube / SoundCloud / TikTok / Bandcamp..."
+        )
         self.o_tim.setClearButtonEnabled(True)
         self.o_tim.returnPressed.connect(self._on_tim)
         self.nut_tim = NutCoPhanHoi("Tìm")
         self.nut_tim.setObjectName("nut_chinh")
         self.nut_tim.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_tim.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.nut_tim.setAccessibleName("Tìm kiếm bài hát hoặc playlist")
         self.nut_tim.clicked.connect(self._on_tim)
+
+        self.nut_nhap_cuc_bo = NutCoPhanHoi("Nhập từ máy")
+        self.nut_nhap_cuc_bo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_nhap_cuc_bo.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.nut_nhap_cuc_bo.setAccessibleName("Nhập file nhạc từ máy tính")
+        self.nut_nhap_cuc_bo.setToolTip("Chọn file nhạc từ máy tính hoặc kéo-thả vào cửa sổ")
+        self.nut_nhap_cuc_bo.clicked.connect(self.yeu_cau_nhap_cuc_bo)
 
         hang_tim = QHBoxLayout()
         hang_tim.setContentsMargins(0, 0, 0, 0)
         hang_tim.setSpacing(SO_DO["le_nho"])
         hang_tim.addWidget(self.o_tim, 1)
         hang_tim.addWidget(self.nut_tim)
+        hang_tim.addWidget(self.nut_nhap_cuc_bo)
 
         self.danh_sach = QListView()
         self._model = _ModelKetQua()
@@ -239,11 +257,15 @@ class SearchPage(QWidget):
         self.nut_tai = NutCoPhanHoi("Xếp vào hàng đợi")
         self.nut_tai.setObjectName("nut_chinh")
         self.nut_tai.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_tai.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.nut_tai.setAccessibleName("Xếp các bài đã chọn vào hàng đợi tải")
         self.nut_tai.setEnabled(False)
         self.nut_tai.clicked.connect(self._on_tai)
 
         self.nut_chon_chua_co = NutCoPhanHoi("Chọn mới")
         self.nut_chon_chua_co.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.nut_chon_chua_co.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.nut_chon_chua_co.setAccessibleName("Chọn tất cả bài chưa có trong thư viện")
         self.nut_chon_chua_co.clicked.connect(self._chon_tat_ca_chua_co)
 
         self.nhan_trang_thai = QLabel("")
@@ -336,6 +358,21 @@ class SearchPage(QWidget):
                 )
             return
 
+        # Link nguon ngoai duoc yt-dlp ho tro (SoundCloud, Bandcamp, TikTok, Bilibili).
+        url_ngoai = url_nguon_ngoai_tu_text(chu)
+        if url_ngoai is not None and self._xep_hang is not None:
+            if self._xep_hang(url_ngoai, url_ngoai):
+                self.nhan_trang_thai.setText(
+                    f"Đã xếp link nguồn ngoài vào hàng đợi ({url_ngoai})"
+                )
+                self.o_tim.clear()
+                self.da_xep_hang.emit()
+            else:
+                self.nhan_trang_thai.setText(
+                    "Bài này đã có trong thư viện hoặc hàng đợi."
+                )
+            return
+
         self._dam_bao_luong()
         self._model.dat_ket_qua([], [])
         self.chong.setCurrentWidget(self.rong)
@@ -347,7 +384,8 @@ class SearchPage(QWidget):
         """Doc lai thu vien va cap nhat nhan "Đã có". Goi khi tai xong hoac mo lai trang."""
         if not self._ket_qua:
             return
-        self._model.dat_da_co([self.library.exists(r.video_id) for r in self._ket_qua])
+        da_co_tap = self.library.tat_ca_video_id()
+        self._model.dat_da_co([r.video_id in da_co_tap for r in self._ket_qua])
         self._cap_nhat_nut_tai()
 
     def showEvent(self, event) -> None:
@@ -359,7 +397,8 @@ class SearchPage(QWidget):
         return bool(load_config(self.library.paths).get("playlist_dung_chrome_cookie", False))
 
     def _on_co_ket_qua(self, ket_qua: list) -> None:
-        da_co = [self.library.exists(r.video_id) for r in ket_qua]
+        da_co_tap = self.library.tat_ca_video_id()
+        da_co = [r.video_id in da_co_tap for r in ket_qua]
         self._model.dat_ket_qua(ket_qua, da_co)
         ghi_chu = f" (chỉ lấy {MAX_DANH_SACH} bài đầu)" if len(ket_qua) >= MAX_DANH_SACH else ""
         self.nhan_trang_thai.setText(f"{len(ket_qua)} kết quả{ghi_chu}")
@@ -422,8 +461,14 @@ class SearchPage(QWidget):
         self.da_xep_hang.emit()
 
     def _on_that_bai(self, ma_loi: str, thong_bao: str) -> None:
-        self.nhan_trang_thai.setText(f"Thất bại [{ma_loi}]: {thong_bao[:120]}")
-        self.rong.dat_chu("Tìm thất bại", thong_bao[:120])
+        thieu_key = "api" in thong_bao.lower() or "key" in thong_bao.lower()
+        if thieu_key:
+            huong_dan = "Chưa có hoặc sai khoá YouTube API v3. Vào Cài đặt → Tải nhạc để điền khoá."
+            self.nhan_trang_thai.setText(huong_dan)
+            self.rong.dat_chu("Chưa cấu hình khoá tìm kiếm", huong_dan)
+        else:
+            self.nhan_trang_thai.setText(f"Thất bại [{ma_loi}]: {thong_bao[:120]}")
+            self.rong.dat_chu("Tìm thất bại", thong_bao[:120])
         self.chong.setCurrentWidget(self.rong)
 
     def dat_xep_hang(self, xep_hang, xep_hang_nhieu=None) -> None:

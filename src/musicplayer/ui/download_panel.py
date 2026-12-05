@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 from musicplayer.queue_store import MucHangDoi, TrangThai
 from musicplayer.ui.empty_state import TrangThaiRong
-from musicplayer.ui.motion import NutCoPhanHoi
+from musicplayer.ui.motion import BoCucChayDong, NutCoPhanHoi
 from musicplayer.ui.row import DuLieuDong, ve_dong
 from musicplayer.ui.theme import SO_DO
 
@@ -62,6 +62,7 @@ class _ModelHangDoi(QAbstractListModel):
         super().__init__(parent)
         self._muc: list[MucHangDoi] = []
         self._phan_tram: dict[int, int] = {}
+        self._vi_tri_theo_id: dict[int, int] = {}
 
     def rowCount(self, parent=QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._muc)
@@ -83,14 +84,23 @@ class _ModelHangDoi(QAbstractListModel):
     def dat_muc(self, danh_sach: list[MucHangDoi]) -> None:
         self.beginResetModel()
         self._muc = list(danh_sach)
+        self._vi_tri_theo_id = {m.id: i for i, m in enumerate(self._muc)}
+        # Giu lai phan tram cua cac muc con ton tai de tranh phinh bo nho.
+        self._phan_tram = {
+            k: v for k, v in self._phan_tram.items() if k in self._vi_tri_theo_id
+        }
         self.endResetModel()
 
     def dat_tien_trinh(self, muc_id: int, phan_tram: int) -> None:
+        if self._phan_tram.get(muc_id) == phan_tram:
+            return
         self._phan_tram[muc_id] = phan_tram
-        for hang, muc in enumerate(self._muc):
-            if muc.id == muc_id:
-                self.dataChanged.emit(self.index(hang, 0), self.index(hang, 0))
-                return
+        hang = self._vi_tri_theo_id.get(muc_id)
+        if hang is not None:
+            idx = self.index(hang, 0)
+            self.dataChanged.emit(
+                idx, idx, [VAI_TRO_PHAN_TRAM, Qt.ItemDataRole.DisplayRole]
+            )
 
     def muc_tai(self, hang: int) -> MucHangDoi | None:
         if not 0 <= hang < len(self._muc):
@@ -141,6 +151,7 @@ class DownloadPanel(QWidget):
     yeu_cau_xoa = Signal(int)
     yeu_cau_thu_lai_tat_ca = Signal()
     yeu_cau_xoa_da_xong = Signal()
+    yeu_cau_doi_tam_dung = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -163,30 +174,33 @@ class DownloadPanel(QWidget):
         # nut. Nut nhung trong tung dong cua QListView rat phien khi ve lai, va
         # cach chon-roi-bam da dung o trang Tim nhac nen nguoi dung quen roi.
         self.nut_thu_lai = NutCoPhanHoi("Thử lại")
-        self.nut_xoa = NutCoPhanHoi("Xoá mục")
+        self.nut_xoa = NutCoPhanHoi("Xoá / Huỷ")
+        self.nut_tam_dung = NutCoPhanHoi("Tạm dừng")
         self.nut_thu_lai_tat_ca = NutCoPhanHoi("Thử lại lỗi")
+        self.nut_thu_lai_tat_ca.setObjectName("nut_chinh")
         self.nut_xoa_da_xong = NutCoPhanHoi("Dọn đã xong")
         for nut in (
             self.nut_thu_lai,
             self.nut_xoa,
+            self.nut_tam_dung,
             self.nut_thu_lai_tat_ca,
             self.nut_xoa_da_xong,
         ):
             nut.setCursor(Qt.CursorShape.PointingHandCursor)
+            nut.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.nut_thu_lai_tat_ca.setEnabled(False)
         self.nut_xoa_da_xong.setEnabled(False)
 
         self.nut_thu_lai.clicked.connect(self._on_thu_lai)
         self.nut_xoa.clicked.connect(self._on_xoa)
+        self.nut_tam_dung.clicked.connect(self.yeu_cau_doi_tam_dung)
         self.nut_thu_lai_tat_ca.clicked.connect(self.yeu_cau_thu_lai_tat_ca)
         self.nut_xoa_da_xong.clicked.connect(self.yeu_cau_xoa_da_xong)
 
-        hang_nut = QHBoxLayout()
-        hang_nut.setContentsMargins(0, 0, 0, 0)
-        hang_nut.setSpacing(SO_DO["le_nho"])
+        hang_nut = BoCucChayDong(khoang_ngang=SO_DO["le_nho"], khoang_doc=6)
         hang_nut.addWidget(self.nut_thu_lai)
         hang_nut.addWidget(self.nut_xoa)
-        hang_nut.addStretch(1)
+        hang_nut.addWidget(self.nut_tam_dung)
         hang_nut.addWidget(self.nut_thu_lai_tat_ca)
         hang_nut.addWidget(self.nut_xoa_da_xong)
 
@@ -236,3 +250,6 @@ class DownloadPanel(QWidget):
 
     def dat_tien_trinh(self, muc_id: int, phan_tram: int) -> None:
         self._model.dat_tien_trinh(muc_id, phan_tram)
+
+    def dat_tam_dung(self, dang_tam_dung: bool) -> None:
+        self.nut_tam_dung.setText("Tiếp tục" if dang_tam_dung else "Tạm dừng")

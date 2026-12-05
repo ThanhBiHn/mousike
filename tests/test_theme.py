@@ -3,7 +3,16 @@ import re
 import pytest
 
 from musicplayer.ui.style import sinh_qss
-from musicplayer.ui.theme import CO_CHU, MAU, SO_DO
+from musicplayer.ui.theme import (
+    BANG_NEN,
+    BO_MAU_NHAN,
+    CO_CHU,
+    MAU,
+    SO_DO,
+    anh_xa_cau_hinh_mau,
+    ap_dung_theme,
+    che_do_windows,
+)
 
 
 def test_co_du_cac_mau_can_thiet():
@@ -36,11 +45,13 @@ def test_co_du_cac_so_do():
 
 
 def test_so_do_khop_spec_4a():
-    assert SO_DO["sidebar_rong"] == 200
-    assert SO_DO["dong_cao"] == 58
-    assert SO_DO["bia_nho"] == 44
-    assert SO_DO["bia_lon"] == 56
-    assert SO_DO["thanh_duoi_cao"] == 84
+    assert SO_DO["titlebar_cao"] == 52
+    assert SO_DO["sidebar_rong"] == 224
+    assert SO_DO["sidebar_thu_gon"] == 64
+    assert SO_DO["dong_cao"] == 56
+    assert SO_DO["bia_nho"] == 42
+    assert SO_DO["bia_lon"] == 48
+    assert SO_DO["thanh_duoi_cao"] == 76
 
 
 def test_qss_chua_dung_ma_mau_cua_theme():
@@ -114,3 +125,33 @@ def test_co_du_thang_chu():
     gia_tri = [CO_CHU[k] for k in ("lon", "vua", "thuong", "nho", "rat_nho")]
     assert gia_tri == sorted(gia_tri, reverse=True)
     assert len(set(gia_tri)) == len(gia_tri)
+
+
+@pytest.mark.parametrize("che_do", list(BANG_NEN.keys()))
+@pytest.mark.parametrize("mau_nhan", list(BO_MAU_NHAN.keys()))
+def test_10_to_hop_toi_sang_dat_wcag_va_qss_sach(che_do, mau_nhan):
+    """Ca 5 mau nhan x 2 che do Toi/Sang phai dat WCAG AA va sinh QSS khong loi."""
+    ap_dung_theme(che_do_mau=che_do, mau_nhan=mau_nhan)
+    for truoc, sau, can in CAP_TUONG_PHAN:
+        thuc = ti_so_tuong_phan(MAU[truoc], MAU[sau])
+        assert thuc >= can, (
+            f"{che_do}/{mau_nhan} {truoc} tren {sau}: {thuc:.2f}:1 < {can}:1"
+        )
+    qss = sinh_qss()
+    assert re.findall(r"\{[a-z_]+\}", qss) == []
+    hop_le = {v.lower() for v in MAU.values()}
+    trong_qss = {m.lower() for m in re.findall(r"#[0-9a-fA-F]{6}", qss)}
+    assert trong_qss <= hop_le
+
+
+def test_che_do_windows_va_anh_xa_cau_hinh_cu(monkeypatch):
+    assert che_do_windows() in ("toi", "sang")
+    monkeypatch.setattr("sys.platform", "linux")
+    assert che_do_windows() == "toi"
+
+    assert anh_xa_cau_hinh_mau({"theme": "obsidian"}) == ("he_thong", "cobalt")
+    assert anh_xa_cau_hinh_mau({"theme": "rose"}) == ("he_thong", "coral")
+    assert anh_xa_cau_hinh_mau({"che_do_mau": "sang", "mau_nhan": "emerald"}) == (
+        "sang",
+        "emerald",
+    )

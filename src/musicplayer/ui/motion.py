@@ -7,9 +7,14 @@ Quy tac cot loi ap dung cho Qt/PySide6:
 - Khong tao chuyen dong tren thao tac ban phim hay loc danh sach lap lai hang tram lan/ngay.
 """
 
+import ctypes
+import sys
+
 from PySide6.QtCore import (
     QEasingCurve,
+    QPoint,
     QPointF,
+    QRect,
     QRectF,
     QSize,
     Qt,
@@ -19,6 +24,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QBrush, QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
+    QLayout,
     QPushButton,
     QSlider,
     QStyle,
@@ -30,6 +36,29 @@ from musicplayer.ui.theme import MAU
 THOI_LUONG_BAM_MS = 130
 THOI_LUONG_TRANG_THAI_MS = 160
 THOI_LUONG_CHUYEN_TAB_MS = 180
+
+_SPI_GETCLIENTAREAANIMATION = 0x1042
+
+
+def giam_chuyen_dong() -> bool:
+    """Tra True neu nguoi dung Windows da tat hieu ung chuyen dong he thong."""
+    if sys.platform != "win32":
+        return False
+    try:
+        bat = ctypes.c_int(1)
+        ok = ctypes.windll.user32.SystemParametersInfoW(
+            _SPI_GETCLIENTAREAANIMATION, 0, ctypes.byref(bat), 0
+        )
+        if ok:
+            return not bool(bat.value)
+    except Exception:
+        pass
+    return False
+
+
+def thoi_luong_ms(ms: int) -> int:
+    """Tra 0ms khi he thong bat giam chuyen dong, nguoc lai tra ms goc."""
+    return 0 if giam_chuyen_dong() else max(0, int(ms))
 
 
 def duong_cong_ease_out() -> QEasingCurve:
@@ -64,7 +93,7 @@ class NutCoPhanHoi(QPushButton):
         self._ti_le_nhan = ti_le_nhan if ti_le_nhan is not None else self.TI_LE_NHAN
         self._ti_le = 1.0
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(THOI_LUONG_BAM_MS)
+        self._anim.setDuration(thoi_luong_ms(THOI_LUONG_BAM_MS))
         self._anim.setEasingCurve(duong_cong_ease_out())
         self._anim.valueChanged.connect(self._on_ti_le)
 
@@ -134,7 +163,7 @@ class ThanhTruotMuot(QSlider):
         self._muc_lo = 0.0  # 0.0 = an nut tron, 1.0 = hien nut tron day du
 
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(THOI_LUONG_TRANG_THAI_MS)
+        self._anim.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim.setEasingCurve(duong_cong_ease_out())
         self._anim.valueChanged.connect(self._on_muc_lo)
 
@@ -260,7 +289,7 @@ class CongTacBatTat(QCheckBox):
         super().__init__(text, parent)
         self._tien_do = 1.0 if self.isChecked() else 0.0
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(THOI_LUONG_TRANG_THAI_MS)
+        self._anim.setDuration(thoi_luong_ms(THOI_LUONG_TRANG_THAI_MS))
         self._anim.setEasingCurve(duong_cong_ease_out())
         self._anim.valueChanged.connect(self._on_doi)
         self.toggled.connect(self._on_bat_tat)
@@ -341,4 +370,82 @@ class CongTacBatTat(QCheckBox):
                 self.text(),
             )
         p.end()
+
+
+class BoCucChayDong(QLayout):
+    """Flow layout tu xuong dong khi cua so thu hep de khong doi chieu rong toi thieu."""
+
+    def __init__(self, parent=None, khoang_ngang: int = 6, khoang_doc: int = 6):
+        super().__init__(parent)
+        self._items: list = []
+        self._h = khoang_ngang
+        self._v = khoang_doc
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def __del__(self) -> None:
+        while self._items:
+            self.takeAt(0)
+
+    def addItem(self, item) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int):
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int):
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self) -> Qt.Orientation:
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._dan_trang(QRect(0, 0, width, 0), chi_do=True)
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._dan_trang(rect, chi_do=False)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        s = QSize()
+        for item in self._items:
+            s = s.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        return s + QSize(m.left() + m.right(), m.top() + m.bottom())
+
+    def _dan_trang(self, rect: QRect, chi_do: bool) -> int:
+        left, top, right, bottom = self.getContentsMargins()
+        vung = rect.adjusted(left, top, -right, -bottom)
+        x = vung.x()
+        y = vung.y()
+        cao_dong = 0
+        for item in self._items:
+            w = item.widget()
+            if w is not None and w.isHidden() and self.parentWidget() is not None:
+                continue
+            sz = item.sizeHint()
+            next_x = x + sz.width() + self._h
+            if next_x - self._h > vung.right() and cao_dong > 0:
+                x = vung.x()
+                y = y + cao_dong + self._v
+                next_x = x + sz.width() + self._h
+                cao_dong = 0
+            if not chi_do:
+                item.setGeometry(QRect(QPoint(x, y), sz))
+            x = next_x
+            cao_dong = max(cao_dong, sz.height())
+        return y + cao_dong - rect.y() + bottom
+
 

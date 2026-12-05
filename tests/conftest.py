@@ -3,8 +3,17 @@ from pathlib import Path
 
 import pytest
 
+from musicplayer.ui.theme import ap_dung_theme
+
 FFMPEG = Path(__file__).parent.parent / "ffmpeg" / "ffmpeg.exe"
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _khoi_phuc_theme_sau_moi_test():
+    """Giu bang mau mac dinh dark_coral sau moi test co doi Light/Dark."""
+    yield
+    ap_dung_theme("dark_coral")
 
 
 @pytest.fixture(scope="session")

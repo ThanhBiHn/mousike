@@ -98,6 +98,38 @@ class QueueStore:
         self._conn.commit()
         return cursor.lastrowid
 
+    def them_nhieu(self, muc: list[tuple[str, str]]) -> int:
+        """Xep ca loat trong mot giao dich SQLite duy nhat.
+
+        Gom vao executemany + mot lan commit thay vi commit tung bai de tranh
+        treo luong giao dien do fsync nhieu lan khi xep ca playlist.
+        """
+        if not muc:
+            return 0
+        rows = self._conn.execute(
+            """SELECT video_id FROM download_queue
+               WHERE status IN (?, ?)""",
+            (str(TrangThai.CHO), str(TrangThai.DANG_TAI)),
+        ).fetchall()
+        dang_co = {r[0] for r in rows}
+        now = datetime.now(timezone.utc).isoformat()
+        ban_ghi = []
+        for video_id, title_hint in muc:
+            if video_id in dang_co:
+                continue
+            dang_co.add(video_id)
+            ban_ghi.append((video_id, title_hint, str(TrangThai.CHO), now))
+        if not ban_ghi:
+            return 0
+        self._conn.executemany(
+            """INSERT INTO download_queue
+               (video_id, title_hint, status, attempts, created_at)
+               VALUES (?, ?, ?, 0, ?)""",
+            ban_ghi,
+        )
+        self._conn.commit()
+        return len(ban_ghi)
+
     def lay_cho_xu_ly(self, so_luong: int) -> list[MucHangDoi]:
         """Lay cac muc dang cho va danh dau downloading NGAY.
 

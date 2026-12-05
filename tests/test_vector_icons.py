@@ -23,6 +23,23 @@ CAC_ICON = (
     "dong",
     "luoi",
     "danh_sach",
+    "hamburger",
+    "lui",
+    "toi",
+    "them",
+    "thong_ke",
+    "len_man_hinh",
+    "xuong_man_hinh",
+    "ba_cham",
+    "playlist",
+    "thu_nho_cua_so",
+    "phong_to_cua_so",
+    "khoi_phuc_cua_so",
+    "nhac",
+    "gan_day",
+    "tai",
+    "cai_dat",
+    "tim_kiem",
 )
 
 

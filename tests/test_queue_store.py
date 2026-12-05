@@ -158,3 +158,34 @@ def test_queue_store_khong_dinh_Qt():
             nhap.add(n.module.split(".")[0])
     assert "PySide6" not in nhap
     assert isinstance(MucHangDoi, type)
+
+
+def test_them_nhieu_bo_qua_trung_lap_va_dang_cho(kho):
+    kho.them("v0", "Da cho")
+    id_tai = kho.them("v_tai", "Dang tai")
+    kho.lay_cho_xu_ly(2)
+    assert id_tai is not None
+
+    id_xong = kho.them("v_xong", "Da xong")
+    kho.danh_dau_xong(id_xong)
+
+    so = kho.them_nhieu(
+        [
+            ("v0", "Trung dang cho"),
+            ("v_tai", "Trung dang tai"),
+            ("v1", "Moi 1"),
+            ("v1", "Trung trong lo"),
+            ("v2", "Moi 2"),
+            ("v_xong", "Tai lai bai da xong"),
+        ]
+    )
+    assert so == 3
+    ids = [m.video_id for m in kho.tat_ca()]
+    assert ids.count("v1") == 1
+    assert ids.count("v2") == 1
+    assert ids.count("v_xong") == 2
+
+
+def test_them_nhieu_rong_tra_khong(kho):
+    assert kho.them_nhieu([]) == 0
+    assert kho.tat_ca() == []

@@ -15,8 +15,8 @@ def thanh(qtbot):
     return s
 
 
-def test_co_du_bon_muc(thanh):
-    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
+def test_co_du_nam_muc(thanh):
+    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "tim", "cai_dat"]
 
 
 def test_mac_dinh_chon_muc_dau(thanh):
@@ -51,8 +51,9 @@ def test_chi_mot_muc_duoc_chon_mot_luc(thanh):
 def test_muc_dang_chon_doi_mau_sang_mau_nhan(thanh):
     thanh.chon("gan_day")
     assert thanh._nhan_chu["gan_day"].palette().windowText().color().name() == (
-        MAU["nhan"]
+        MAU["chu"]
     )
+    assert thanh._nhan_icon["gan_day"]._mau.name() == MAU["nhan"]
     assert thanh._nhan_chu["tat_ca"].palette().windowText().color().name() == (
         MAU["chu_vua"]
     )
@@ -63,13 +64,21 @@ def test_khoa_la_thi_khong_nem(thanh):
     assert thanh.khoa_dang_chon() == "tat_ca"
 
 
-def test_rong_dung_so_do(thanh):
+def test_rong_dung_so_do_va_thu_gon(thanh):
+    thanh.show()
     assert thanh.width() == SO_DO["sidebar_rong"]
+    assert not thanh.dang_thu_gon()
 
+    thanh.dat_thu_gon(True)
+    assert thanh.dang_thu_gon()
+    assert thanh.width() == SO_DO["sidebar_thu_gon"]
+    assert not thanh._nhan_chu["tat_ca"].isVisible()
+    assert not thanh._khung_cuon_pl.isVisible()
 
-def test_co_dau_mousike_va_ten_app(thanh):
-    assert thanh.nhan_ten_app.text() == "Mousike"
-    assert not thanh.nhan_logo.pixmap().isNull()
+    thanh.dat_thu_gon(False)
+    assert thanh.width() == SO_DO["sidebar_rong"]
+    assert thanh._nhan_chu["tat_ca"].isVisible()
+    assert thanh._khung_cuon_pl.isVisible()
 
 
 def test_muc_dang_chon_khong_co_o_toi_quanh_chu(qtbot):
@@ -104,7 +113,7 @@ def test_muc_dang_chon_khong_co_o_toi_quanh_chu(qtbot):
 
 
 def test_co_muc_cai_dat_o_cuoi(thanh):
-    assert thanh.khoa_cac_muc() == ["tat_ca", "gan_day", "dang_tai", "cai_dat"]
+    assert thanh.khoa_cac_muc()[-1] == "cai_dat"
 
 
 def test_badge_tai_hien_so_va_an_khi_khong_con(thanh):
@@ -125,40 +134,48 @@ def test_badge_tai_hien_so_va_an_khi_khong_con(thanh):
     assert not thanh.nhan_badge_tai.isVisible()
 
 
-def test_goc_nho_dang_phat_an_khi_chua_co_bai_va_hien_khi_co(thanh):
-    from musicplayer.library import Track
+def test_danh_sach_playlist_smart_va_keo_tha(thanh, qtbot):
+    import json
+    from types import SimpleNamespace
+    from PySide6.QtCore import QMimeData, QPointF, Qt
+    from PySide6.QtGui import QDropEvent
+    from musicplayer.ui.sidebar import MIME_TRACK_IDS
 
-    thanh.show()
-    assert not thanh.the_dang_phat.isVisible()
+    pls = [
+        SimpleNamespace(id=10, name="Nhạc Chill", so_bai=5),
+        SimpleNamespace(id=11, name="Luyện Tập", so_bai=2),
+    ]
+    thanh.dat_danh_sach_playlist(pls, playlist_dang_chon=10, loc_yeu_thich=True)
+    assert set(thanh._nut_playlist.keys()) == {10, 11}
+    assert thanh._nut_playlist[10].isChecked() is True
+    assert thanh._nut_smart["yeu_thich"].isChecked() is True
 
-    bai = Track(
-        id=1,
-        video_id="abc12345678",
-        title="Noi nay co anh",
-        artist="Son Tung M-TP",
-        duration_sec=240,
-        file_path="a/b.m4a",
-        cover_path=None,
-        source="search",
-        added_at="2026-09-13T00:00:00+00:00",
+    with qtbot.waitSignal(thanh.yeu_cau_chon_playlist, timeout=1000) as bat_pl:
+        thanh._nut_playlist[11].click()
+    assert bat_pl.args == [11]
+
+    with qtbot.waitSignal(thanh.yeu_cau_chon_smart, timeout=1000) as bat_sm:
+        thanh._nut_smart["nghe_nhieu"].click()
+    assert bat_sm.args == ["nghe_nhieu"]
+
+    with qtbot.waitSignal(thanh.yeu_cau_loc_yeu_thich, timeout=1000):
+        thanh._nut_smart["yeu_thich"].click()
+
+    mime = QMimeData()
+    mime.setData(MIME_TRACK_IDS, json.dumps([1, 2, 3]).encode("utf-8"))
+    ev = QDropEvent(
+        QPointF(10.0, 10.0),
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
     )
-    thanh.dat_bai_dang_phat(bai)
-    assert thanh.the_dang_phat.isVisible()
-    assert "Noi nay" in thanh.ten_the.text()
-
-    thanh.dat_bai_dang_phat(None)
-    assert not thanh.the_dang_phat.isVisible()
+    with qtbot.waitSignal(thanh.yeu_cau_them_bai_vao_playlist, timeout=1000) as bat_drop:
+        thanh._nut_playlist[10].dropEvent(ev)
+    assert bat_drop.args == [10, [1, 2, 3]]
 
 
-def test_the_dang_phat_doi_nhan_theo_trang_thai(thanh):
-    thanh.dat_trang_thai_phat(True)
-    assert "ĐANG PHÁT" in thanh.nhan_tieu_de_the.text()
-
-    thanh.dat_trang_thai_phat(False)
-    assert "TẠM DỪNG" in thanh.nhan_tieu_de_the.text()
-
-
-def test_vach_chi_bao_truot_theo_muc_dang_chon(thanh):
+def test_vach_chi_bao_truot_theo_muc_dang_chon(thanh, monkeypatch):
     thanh.resize(SO_DO["sidebar_rong"], 480)
     thanh.show()
 
@@ -166,6 +183,8 @@ def test_vach_chi_bao_truot_theo_muc_dang_chon(thanh):
     assert y_dau is not None
     assert thanh._vach.isVisible()
 
+    # Bat chuyen dong de kiem anim endValue, va kiem vi tri vach thay doi.
+    monkeypatch.setattr("musicplayer.ui.sidebar.thoi_luong_ms", lambda ms: ms)
     thanh._nut["gan_day"].click()
     assert thanh._anim_vach.endValue() > y_dau
 
