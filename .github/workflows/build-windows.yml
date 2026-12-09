@@ -7,6 +7,10 @@ on:
         description: "Phiên bản phát hành (vd: 1.1.0)"
         required: false
         default: "1.1.0"
+      source_ref:
+        description: "Nhánh, tag hoặc commit cần đóng gói (mặc định dùng ref chạy workflow)"
+        required: false
+        type: string
       publish_release:
         description: "Tự động tạo/cập nhật GitHub Release"
         type: boolean
@@ -28,6 +32,8 @@ jobs:
     steps:
       - name: Checkout mã nguồn
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
 
       - name: Cài Python 3.12
         uses: actions/setup-python@v5
@@ -53,7 +59,11 @@ jobs:
           Remove-Item "deno.zip" -Force
 
           # 2. FFmpeg + FFprobe (bản static essentials, không thiếu DLL)
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+          Invoke-WebRequest -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip" -OutFile "ffmpeg.zip"
+          $expectedHash = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+          if ((Get-FileHash -Path "ffmpeg.zip" -Algorithm SHA256).Hash -ne $expectedHash) {
+            throw "FFmpeg archive SHA-256 mismatch."
+          }
           Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_tmp" -Force
           New-Item -ItemType Directory -Path "ffmpeg" -Force | Out-Null
           $binDir = (Get-ChildItem -Path "ffmpeg_tmp" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1).DirectoryName
