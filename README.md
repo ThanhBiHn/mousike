@@ -182,8 +182,9 @@ thêm `--that` để sửa thật).
 
 **Âm thanh.** Vào **Cài đặt → Âm thanh** để chỉnh Equalizer 10 băng tần
 (±12 dB), bật Gapless hoặc đặt Crossfade từ 0 đến 10 giây. Gapless được bật
-mặc định và nối PCM từ bài kế tiếp khi tệp đã nạp sẵn. Crossfade mặc định
-tắt. Với bài ngắn, app rút ngắn phần chồng tiếng xuống tối đa nửa bài.
+mặc định và nối PCM từ bài kế tiếp khi tệp đã nạp sẵn. Crossfade mặc định là
+3 giây cho cấu hình mới. App cũng trộn khi bấm **Bài sau** nếu bài đó đã nạp sẵn.
+Thời gian trộn được rút ngắn nếu một trong hai bài có ít âm thanh sẵn để trộn.
 **Crossfade thích ứng** tự điều chỉnh đường cong trộn theo độ tương quan giữa
 hai tín hiệu để giảm hụt âm lượng và giữ mức đỉnh trong đoạn chồng tiếng.
 Chế độ này chạy ngay trên máy và mặc định có hiệu lực khi thời lượng Crossfade

@@ -36,6 +36,7 @@ class Player(QObject):
         self._next_path = None
         self._next_source = lambda: None
         self._handoff = False
+        self._manual_fade = None
         self._fade_frames = 0
         self._fade_done = 0
         self._fade_mixer = None
@@ -105,7 +106,36 @@ class Player(QObject):
         if self._handoff and self._current is not None and path == self._current.path:
             self._handoff = False
             return
-        self._start(path, 0, "playing")
+        if not self._use_preloaded_crossfade(path):
+            self._start(path, 0, "playing")
+
+    def _use_preloaded_crossfade(self, path: Path) -> bool:
+        outgoing, incoming = self._current, self._next
+        if self._state != "playing" or incoming is None or incoming.path != path or incoming.failed:
+            return False
+
+        frames = self._fade_frames
+        done = self._fade_done
+        mixer = self._fade_mixer
+        if not frames:
+            frames = min(self._crossfade_frames, outgoing.available(), incoming.available() // 2)
+            if not frames:
+                return False
+            mixer = AdaptiveCrossfade() if self._adaptive_fade else None
+
+        self._cancel_manual_fade()
+        self._current, self._next = incoming, None
+        self._discard_next()
+        self._manual_fade = (outgoing, frames, done, mixer)
+        # Publish the new decoder's progress on the next pump, after track_changed.
+        self._position_ms = 0
+        self._duration_ms = 0
+        return True
+
+    def _cancel_manual_fade(self):
+        if self._manual_fade is not None:
+            self._manual_fade[0].cancel()
+            self._manual_fade = None
 
     def _start(self, path: Path, ms: int, state: str, duration: int = 0) -> None:
         self._clear_stream()
@@ -144,6 +174,7 @@ class Player(QObject):
         self._timer.stop()
         self._handoff = False
         self._discard_next()
+        self._cancel_manual_fade()
         if self._current is not None:
             self._current.cancel()
             self._current = None
@@ -236,7 +267,7 @@ class Player(QObject):
     def _render(self, count: int) -> bytes:
         current, upcoming = self._current, self._next
         remaining = None if current.total_frames is None else current.total_frames - current.position
-        if remaining is not None and upcoming is not None and not upcoming.failed:
+        if self._manual_fade is None and remaining is not None and upcoming is not None and not upcoming.failed:
             if not self._fade_frames:
                 # Preserve at least half of each track outside its outgoing fade.
                 next_frames = upcoming.total_frames
@@ -251,20 +282,36 @@ class Player(QObject):
             if self._fade_frames:
                 count = min(count, remaining)
 
+        if self._manual_fade is not None:
+            outgoing, frames, done, mixer = self._manual_fade
+            count = min(count, frames - done)
+
         pcm = current.take(count)
         if not len(pcm):
             return b""
         pcm = self._apply_replaygain(current, pcm)
-        if self._fade_frames:
-            incoming = self._apply_replaygain(upcoming, upcoming.take(len(pcm)))
-            weight = (self._fade_done + np.arange(1, len(pcm) + 1)) / self._fade_frames
-            if self._fade_mixer is None:
-                pcm = pcm * (1 - weight[:, None]) + incoming * weight[:, None]
+        if self._manual_fade is not None:
+            tail = self._apply_replaygain(outgoing, outgoing.take(len(pcm)))
+            pcm = self._mix_fade(tail, pcm, done, frames, mixer)
+            done += len(pcm)
+            if done == frames:
+                self._cancel_manual_fade()
             else:
-                pcm = self._fade_mixer.mix(pcm, incoming, weight)
+                self._manual_fade = (outgoing, frames, done, mixer)
+        elif self._fade_frames:
+            incoming = self._apply_replaygain(upcoming, upcoming.take(len(pcm)))
+            pcm = self._mix_fade(pcm, incoming, self._fade_done, self._fade_frames, self._fade_mixer)
             self._fade_done += len(pcm)
         pcm = self._equalizer.process(pcm) * self._volume
         return np.clip(pcm * 32768, -32768, 32767).astype("<i2").tobytes()
+
+    @staticmethod
+    def _mix_fade(outgoing, incoming, done, frames, mixer):
+        progress = (done + np.arange(1, len(outgoing) + 1)) / frames
+        if mixer is None:
+            weight = progress[:, None]
+            return outgoing * (1 - weight) + incoming * weight
+        return mixer.mix(outgoing, incoming, progress)
 
     def _finish(self):
         current, upcoming = self._current, self._next

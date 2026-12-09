@@ -13,6 +13,7 @@ from threading import Event, Lock, Thread
 import numpy as np
 from scipy.signal import sosfilt
 
+from musicplayer.config import DEFAULT_CROSSFADE_SEC
 from musicplayer.paths import duong_ffmpeg
 
 SAMPLE_RATE = 48_000
@@ -28,8 +29,8 @@ def audio_options(config: dict) -> tuple[list[int], bool, int, bool, bool]:
     if not isinstance(gains, list) or len(gains) != len(EQ_BANDS):
         gains = [0] * len(EQ_BANDS)
     gains = [max(-12, min(12, gain)) if type(gain) is int else 0 for gain in gains]
-    fade = config.get("audio_crossfade_sec", 0)
-    fade = max(0, min(MAX_CROSSFADE_SEC, fade)) if type(fade) is int else 0
+    fade = config.get("audio_crossfade_sec", DEFAULT_CROSSFADE_SEC)
+    fade = max(0, min(MAX_CROSSFADE_SEC, fade)) if type(fade) is int else DEFAULT_CROSSFADE_SEC
     return (
         gains,
         config.get("audio_gapless", True) is True,

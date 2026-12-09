@@ -54,8 +54,8 @@ class _MemoryOutput:
         pass
 
 
-@pytest.mark.parametrize("fade", [0, 1])
-def test_continuous_pcm_transition(qtbot, tmp_path, monkeypatch, fade):
+@pytest.mark.parametrize(("fade", "skip"), [(0, False), (1, False), (1, True)])
+def test_continuous_pcm_transition(qtbot, tmp_path, monkeypatch, fade, skip):
     if not executable("ffmpeg"):
         pytest.skip("FFmpeg is required")
     first = _wave(tmp_path / "first.wav", 2000)
@@ -93,6 +93,14 @@ def test_continuous_pcm_transition(qtbot, tmp_path, monkeypatch, fade):
             lambda: all(track.total_frames is not None for track in (player._current, player._next)),
             timeout=5000,
         )
+        fade_start = SAMPLE_RATE
+        if skip:
+            for _ in range(5):
+                player._pump()
+            fade_start = player._current.position
+            player.play(second)
+            next_path = None
+
         for _ in range(150):
             player._pump()
             if player.state == "stopped":
@@ -102,11 +110,11 @@ def test_continuous_pcm_transition(qtbot, tmp_path, monkeypatch, fade):
         assert len(opens) == 1
         assert device.resets == 0
         assert device.stops == 1
-        assert len(ended) == 2
-        assert len(samples) == (4 - fade) * SAMPLE_RATE
+        assert len(ended) == (1 if skip else 2)
+        assert len(samples) == (fade_start + 2 * SAMPLE_RATE if skip else (4 - fade) * SAMPLE_RATE)
         if fade:
-            assert samples[SAMPLE_RATE, 0] in (2000, 2001)
-            assert samples[SAMPLE_RATE * 3 // 2, 0] == pytest.approx(4000, abs=1)
+            assert samples[fade_start, 0] in (2000, 2001)
+            assert samples[fade_start + SAMPLE_RATE // 2, 0] == pytest.approx(4000, abs=1)
         else:
             assert samples[2 * SAMPLE_RATE - 1, 0] == 2000
             assert samples[2 * SAMPLE_RATE, 0] == 6000

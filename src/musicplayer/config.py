@@ -3,11 +3,13 @@ import secrets
 
 from musicplayer.paths import AppPaths
 
+DEFAULT_CROSSFADE_SEC = 3
+
 DEFAULTS = {
     "youtube_api_key": "",
     "audio_eq_db": [0] * 10,
     "audio_gapless": True,
-    "audio_crossfade_sec": 0,
+    "audio_crossfade_sec": DEFAULT_CROSSFADE_SEC,
     "audio_adaptive_crossfade": True,
     "audio_replaygain": False,
     "filter_search_results": True,

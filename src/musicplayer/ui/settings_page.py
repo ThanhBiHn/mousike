@@ -223,7 +223,7 @@ class SettingsPage(QWidget):
 
     def _nhom_am_thanh(self, config: dict) -> None:
         gains, gapless, fade, replaygain, adaptive_fade = audio_options(config)
-        trong = self._the("Âm thanh")
+        trong = self._the("Âm thanh và Crossfade")
         self._cong_tac(trong, "Phát liền mạch (Gapless)", "audio_gapless", gapless)
         self._cong_tac(
             trong, "Chuẩn hóa âm lượng (ReplayGain)", "audio_replaygain", replaygain,
@@ -240,6 +240,10 @@ class SettingsPage(QWidget):
         crossfade.valueChanged.connect(lambda value: self._ghi("audio_crossfade_sec", value))
         form.addRow("Chuyển bài mượt (Crossfade)", crossfade)
         trong.addLayout(form)
+        hint = QLabel("Đặt từ 1 đến 10 giây để trộn hai bài. Đặt 0 để tắt.")
+        hint.setWordWrap(True)
+        hint.setObjectName("chu_mo")
+        trong.addWidget(hint)
 
         adaptive = self._cong_tac(
             trong, "Crossfade thích ứng", "audio_adaptive_crossfade", adaptive_fade,

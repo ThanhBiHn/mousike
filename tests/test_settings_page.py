@@ -270,8 +270,10 @@ def test_khong_nut_nao_tren_trang_gian_het_chieu_ngang(trang):
 
 def test_cai_dat_am_thanh_luu_va_phat_tin_hieu(trang, library, qtbot):
     controls = {box.accessibleName(): box for box in trang.findChildren(QSpinBox)}
+    crossfade = controls["Chuyển bài mượt (Crossfade)"]
+    assert crossfade.value() == 3
     with qtbot.waitSignal(trang.da_doi_am_thanh) as changed:
-        controls["Chuyển bài mượt (Crossfade)"].setValue(4)
+        crossfade.setValue(4)
     assert changed.args[0]["audio_crossfade_sec"] == 4
 
     adaptive = next(box for box in trang.findChildren(QCheckBox) if box.text() == "Crossfade thích ứng")
