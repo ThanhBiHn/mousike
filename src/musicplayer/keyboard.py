@@ -25,8 +25,7 @@ def doc_phim() -> str | None:
     """Tra ve mot ky tu thuong neu co phim dang cho, None neu khong.
 
     Khong bao gio chan. Goi tu QTimer trong vong lap su kien Qt: goi input()
-    hay cach doc phim chan se lam QMediaPlayer dung hinh vi no can vong lap
-    su kien de chay.
+    hay cach doc phim chan se lam gian doan phat am thanh.
     """
     if not CO_TREN_WINDOWS:
         return None

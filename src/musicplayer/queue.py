@@ -279,16 +279,23 @@ class Queue:
             self._pos -= 1
         return True
 
-    def advance_on_finish(self) -> Track | None:
-        """Bai hat tu phat het."""
+    def _position_on_finish(self) -> int | None:
         if not self._tracks:
             return None
         if self._repeat == RepeatMode.ONE:
-            return self.current
+            return self._pos
         if self._pos + 1 < len(self._order):
-            self._pos += 1
-            return self.current
-        if self._repeat == RepeatMode.ALL:
-            self._pos = 0
-            return self.current
-        return None
+            return self._pos + 1
+        return 0 if self._repeat == RepeatMode.ALL else None
+
+    def peek_on_finish(self) -> Track | None:
+        position = self._position_on_finish()
+        return None if position is None else self._tracks[self._order[position]]
+
+    def advance_on_finish(self) -> Track | None:
+        """Bai hat tu phat het."""
+        position = self._position_on_finish()
+        if position is None:
+            return None
+        self._pos = position
+        return self.current

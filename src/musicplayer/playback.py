@@ -54,6 +54,15 @@ class Playback(QObject):
         player.position_changed.connect(self.position_changed)
         player.duration_changed.connect(self.duration_changed)
         player.state_changed.connect(self.state_changed)
+        self.preload_blocked = lambda: False
+        if hasattr(player, "set_next_source"):
+            player.set_next_source(self._next_source)
+
+    def _next_source(self) -> Path | None:
+        if self.preload_blocked():
+            return None
+        track = self.queue.peek_on_finish()
+        return self.library.paths.music_dir / track.file_path if track is not None else None
 
     @property
     def volume(self) -> int:
@@ -289,7 +298,7 @@ class Playback(QObject):
                 self.queue.jump_to(i)
                 break
         # Khoi phuc o trang thai tam dung, khong tu phat. Luu vi tri de ap
-        # dung dung luc bam phat lan dau (QMediaPlayer chua co source luc nay).
+        # dung dung luc bam phat lan dau (player chua co nguon luc nay).
         vi_tri = max(0, int(state.position_ms))
         self._id_khoi_phuc = track.id
         self._vi_tri_khoi_phuc_ms = vi_tri

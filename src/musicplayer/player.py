@@ -1,121 +1,190 @@
+from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QUrl, Signal
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QtAudio
+import numpy as np
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices, QtAudio
+
+from musicplayer.audio_pcm import (
+    CHUNK_FRAMES,
+    SAMPLE_RATE,
+    AdaptiveCrossfade,
+    DecodedTrack,
+    Equalizer,
+    audio_options,
+    executable,
+)
 
 
 class Player(QObject):
-    """Vo mong boc QMediaPlayer. Chi phat file tu o cung.
-
-    Khong biet hang doi, khong doc database, khong cham mang. Giu mong nhu
-    vay de sau nay can doi tang am thanh (vi du de lam equalizer, thu ma
-    QMediaPlayer khong ho tro) thi chi phai viet lai mot file nay.
-    """
+    """Play local files through a single PCM output, with one preloaded successor."""
 
     track_finished = Signal()
-    # QMediaPlayer phat positionChanged va durationChanged kieu qlonglong.
-    # PySide6 so khop chu ky tin hieu theo dung TEN kieu chu khong quy ve kieu
-    # nen, nen Signal(int) va ca Signal("qint64") deu bi tu choi du qint64 va
-    # qlonglong la mot. Phai viet dung "qlonglong". Trong Python van la int.
     position_changed = Signal("qlonglong")
     duration_changed = Signal("qlonglong")
     state_changed = Signal(str)
+    error = Signal(str)
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
-        self._player = QMediaPlayer(self)
-        self._audio = QAudioOutput(self)
-        self._player.setAudioOutput(self._audio)
         self._state = "stopped"
-        self._vi_tri_cho_ms: int | None = None
         self._playback_rate = 1.0
+        self._position_ms = 0
+        self._duration_ms = 0
+        self._current = None
+        self._next = None
+        self._next_path = None
+        self._next_source = lambda: None
+        self._handoff = False
+        self._fade_frames = 0
+        self._fade_done = 0
+        self._fade_mixer = None
+        self._gain_cache = OrderedDict()
+        self._sink = None
+        self._output = None
+        self._pending = b""
+        self._ffmpeg = executable("ffmpeg")
+        self._ffprobe = executable("ffprobe")
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.setInterval(10)
+        self._timer.timeout.connect(self._pump)
 
-        self._player.positionChanged.connect(self.position_changed)
-        self._player.durationChanged.connect(self.duration_changed)
-        self._player.mediaStatusChanged.connect(self._on_media_status)
-        self._player.playbackStateChanged.connect(self._on_playback_state)
-
+        self._eq_gains = None
+        self.configure_audio({})
         self.set_volume(70)
 
-    def _on_media_status(self, status: QMediaPlayer.MediaStatus) -> None:
-        if (
-            status
-            in (
-                QMediaPlayer.MediaStatus.LoadedMedia,
-                QMediaPlayer.MediaStatus.BufferedMedia,
-            )
-            and self._vi_tri_cho_ms is not None
-        ):
-            vi_tri = self._vi_tri_cho_ms
-            self._vi_tri_cho_ms = None
-            self._player.setPosition(vi_tri)
-            return
+    def configure_audio(self, config: dict) -> None:
+        gains, self._gapless, fade, self._replaygain, self._adaptive_fade = audio_options(config)
+        self._crossfade_frames = fade * SAMPLE_RATE
+        if gains != self._eq_gains:
+            self._equalizer = Equalizer(gains)
+            self._eq_gains = gains
 
-        # Chi day la "het bai" that su. QMediaPlayer bao StoppedState cho ca
-        # truong hop nguoi dung bam dung, nen khong duoc dua vao trang thai do:
-        # nham cho nay se thanh tu nhay bai moi lan bam dung.
-        if status == QMediaPlayer.MediaStatus.EndOfMedia:
-            self._vi_tri_cho_ms = None
-            self._set_state("stopped")
-            self.track_finished.emit()
-
-    def _on_playback_state(self, state: QMediaPlayer.PlaybackState) -> None:
-        if state == QMediaPlayer.PlaybackState.PlayingState:
-            self._set_state("playing")
-        elif state == QMediaPlayer.PlaybackState.PausedState:
-            self._set_state("paused")
-        else:
-            self._set_state("stopped")
+    def set_next_source(self, source) -> None:
+        """Set a callable returning the path of the next automatic queue entry."""
+        self._next_source = source
 
     def _set_state(self, state: str) -> None:
         if state != self._state:
             self._state = state
             self.state_changed.emit(state)
 
+    def _set_position(self, ms: int) -> None:
+        if ms != self._position_ms:
+            self._position_ms = ms
+            self.position_changed.emit(ms)
+
+    def _set_duration(self, ms: int) -> None:
+        if ms != self._duration_ms:
+            self._duration_ms = ms
+            self.duration_changed.emit(ms)
+
+    def _decoder(self, path: Path, start_ms: int = 0) -> DecodedTrack:
+        return DecodedTrack(path, start_ms, self._playback_rate, self._ffmpeg, self._ffprobe)
+
+    def _open_output(self) -> bool:
+        fmt = QAudioFormat()
+        fmt.setSampleRate(SAMPLE_RATE)
+        fmt.setChannelCount(2)
+        fmt.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+        device = QMediaDevices.defaultAudioOutput()
+        if device.isNull() or not device.isFormatSupported(fmt):
+            self._fail("Thiết bị âm thanh không hỗ trợ PCM stereo 48 kHz.")
+            return False
+        self._sink = QAudioSink(device, fmt, self)
+        self._sink.setBufferSize(CHUNK_FRAMES * 4 * 4)
+        self._output = self._sink.start()
+        if self._output is None or self._sink.error() != QtAudio.Error.NoError:
+            self._fail("Không mở được thiết bị âm thanh.")
+            return False
+        return True
+
     def play(self, file_path: Path) -> None:
-        self._vi_tri_cho_ms = None
-        self._player.setSource(QUrl.fromLocalFile(str(Path(file_path).resolve())))
-        self._player.play()
+        path = Path(file_path).resolve()
+        if self._handoff and self._current is not None and path == self._current.path:
+            self._handoff = False
+            return
+        self._start(path, 0, "playing")
+
+    def _start(self, path: Path, ms: int, state: str, duration: int = 0) -> None:
+        self._clear_stream()
+        if not self._ffmpeg:
+            self._fail("Không tìm thấy FFmpeg để phát nhạc.")
+            return
+        if not self._open_output():
+            return
+        self._current = self._decoder(path, ms)
+        self._set_position(ms)
+        self._set_duration(duration)
+        self._set_state(state)
+        if state == "paused":
+            self._sink.suspend()
+        self._timer.start()
 
     def pause(self) -> None:
-        self._player.pause()
+        if self._state == "playing":
+            self._sink.suspend()
+            self._set_state("paused")
 
     def resume(self) -> None:
-        self._player.play()
+        if self._state == "paused":
+            self._sink.resume()
+            self._set_state("playing")
+
+    def _discard_next(self):
+        if self._next is not None:
+            self._next.cancel()
+            self._next = None
+        self._next_path = None
+        self._fade_frames = self._fade_done = 0
+        self._fade_mixer = None
+
+    def _clear_stream(self, *, drain=False):
+        self._timer.stop()
+        self._handoff = False
+        self._discard_next()
+        if self._current is not None:
+            self._current.cancel()
+            self._current = None
+        if self._sink is not None:
+            if drain:
+                self._sink.stop()
+            else:
+                self._sink.reset()
+            self._sink.deleteLater()
+            self._sink = self._output = None
+        self._pending = b""
+        self._equalizer.reset()
 
     def stop(self) -> None:
-        self._vi_tri_cho_ms = None
-        self._player.stop()
+        self._clear_stream()
+        self._set_state("stopped")
+        self._set_position(0)
+
+    def _fail(self, message: str):
+        self.stop()
+        self.error.emit(message)
 
     def seek(self, ms: int) -> None:
-        muc = max(0, int(ms))
-        # QMediaPlayer bo qua setPosition khi file dang nap (LoadingMedia)
-        # hoac chua co nguon. Giu lai de ap dung ngay khi media nap xong.
-        if self._player.mediaStatus() in (
-            QMediaPlayer.MediaStatus.NoMedia,
-            QMediaPlayer.MediaStatus.LoadingMedia,
-        ):
-            self._vi_tri_cho_ms = muc
-        else:
-            self._vi_tri_cho_ms = None
-        self._player.setPosition(muc)
+        if self._current is not None:
+            ms = max(0, int(ms))
+            if self._duration_ms:
+                ms = min(self._duration_ms, ms)
+            self._start(self._current.path, ms, self._state, self._duration_ms)
 
     def set_volume(self, level: int) -> None:
-        muc = max(0, min(100, int(level)))
-        # Tai nguoi nghe theo thang lo-ga-rit. Gan thang muc/100 se cho cam giac
-        # nhay het co o nua dau thanh truot roi gan nhu khong doi o nua sau.
-        self._audio.setVolume(
-            QtAudio.convertVolume(
-                muc / 100.0,
-                QtAudio.VolumeScale.LogarithmicVolumeScale,
-                QtAudio.VolumeScale.LinearVolumeScale,
-            )
+        self._volume = QtAudio.convertVolume(
+            max(0, min(100, int(level))) / 100,
+            QtAudio.VolumeScale.LogarithmicVolumeScale,
+            QtAudio.VolumeScale.LinearVolumeScale,
         )
 
     def set_playback_rate(self, rate: float) -> None:
-        toc_do = max(0.5, min(2.5, float(rate)))
-        self._playback_rate = toc_do
-        self._player.setPlaybackRate(toc_do)
+        rate = max(0.5, min(2.5, float(rate)))
+        if rate != self._playback_rate:
+            self._playback_rate = rate
+            self.seek(self._position_ms)
 
     @property
     def playback_rate(self) -> float:
@@ -123,12 +192,150 @@ class Player(QObject):
 
     @property
     def position_ms(self) -> int:
-        return self._player.position()
+        return self._position_ms
 
     @property
     def duration_ms(self) -> int:
-        return self._player.duration()
+        return self._duration_ms
 
     @property
     def state(self) -> str:
         return self._state
+
+    def _preload_next(self):
+        path = self._next_source() if self._gapless or self._crossfade_frames else None
+        if path == self._next_path:
+            return
+        self._discard_next()
+        if path is not None:
+            self._next_path = path
+            self._next = self._decoder(path.resolve())
+
+    def _prepare_gain(self, track: DecodedTrack):
+        if not self._replaygain or not track.metadata_ready:
+            return
+        key = track.cache_key
+        if track.gain is None and key in self._gain_cache:
+            track.gain = self._gain_cache[key]
+            self._gain_cache.move_to_end(key)
+        elif track.gain is None:
+            track.analyze_gain()
+        elif track.analysis_done and key not in self._gain_cache:
+            self._gain_cache[key] = track.gain
+            if len(self._gain_cache) > 256:
+                self._gain_cache.popitem(last=False)
+
+    def _apply_replaygain(self, track: DecodedTrack, pcm: np.ndarray) -> np.ndarray:
+        target = track.gain if self._replaygain and track.gain is not None else 1.0
+        previous = track.applied_gain
+        track.applied_gain = target
+        if previous is not None and previous != target:
+            return pcm * np.linspace(previous, target, len(pcm))[:, None]
+        return pcm if target == 1 else pcm * target
+
+    def _render(self, count: int) -> bytes:
+        current, upcoming = self._current, self._next
+        remaining = None if current.total_frames is None else current.total_frames - current.position
+        if remaining is not None and upcoming is not None and not upcoming.failed:
+            if not self._fade_frames:
+                # Preserve at least half of each track outside its outgoing fade.
+                next_frames = upcoming.total_frames
+                if next_frames is None:
+                    next_frames = round(upcoming.duration_ms * SAMPLE_RATE / (1000 * upcoming.rate))
+                fade = min(self._crossfade_frames, current.total_frames // 2, next_frames // 2)
+                if remaining > fade:
+                    count = min(count, remaining - fade)
+                elif fade and upcoming.available() >= remaining:
+                    self._fade_frames = remaining
+                    self._fade_mixer = AdaptiveCrossfade() if self._adaptive_fade else None
+            if self._fade_frames:
+                count = min(count, remaining)
+
+        pcm = current.take(count)
+        if not len(pcm):
+            return b""
+        pcm = self._apply_replaygain(current, pcm)
+        if self._fade_frames:
+            incoming = self._apply_replaygain(upcoming, upcoming.take(len(pcm)))
+            weight = (self._fade_done + np.arange(1, len(pcm) + 1)) / self._fade_frames
+            if self._fade_mixer is None:
+                pcm = pcm * (1 - weight[:, None]) + incoming * weight[:, None]
+            else:
+                pcm = self._fade_mixer.mix(pcm, incoming, weight)
+            self._fade_done += len(pcm)
+        pcm = self._equalizer.process(pcm) * self._volume
+        return np.clip(pcm * 32768, -32768, 32767).astype("<i2").tobytes()
+
+    def _finish(self):
+        current, upcoming = self._current, self._next
+        if current.failed or (current.total_frames == 0 and current.start_ms == 0):
+            self._fail(f"Không phát được tệp {current.path.name}.")
+            return
+        continuous = self._gapless or self._fade_done > 0
+        if continuous and upcoming is not None and not upcoming.failed and upcoming.available():
+            current.cancel()
+            self._current, self._next = upcoming, None
+            self._next_path = None
+            self._fade_frames = self._fade_done = 0
+            self._fade_mixer = None
+            self._handoff = True
+            self.track_finished.emit()
+            if self._current is upcoming:
+                self._publish_progress(new_track=True)
+            self._handoff = False
+        elif self._sink.state() == QtAudio.State.IdleState:
+            # Qt's queue is empty. Let the audio backend drain its final samples.
+            self._clear_stream(drain=True)
+            self._set_state("stopped")
+            self.track_finished.emit()
+
+    def _publish_progress(self, new_track=False):
+        current = self._current
+        duration = current.duration_ms or (0 if new_track else self._duration_ms)
+        if not duration and current.total_frames is not None:
+            duration = current.start_ms + round(current.total_frames * current.rate * 1000 / SAMPLE_RATE)
+        ms = current.start_ms + round(current.position * current.rate * 1000 / SAMPLE_RATE)
+        position = min(ms, duration) if duration else ms
+        if new_track:
+            self._duration_ms, self._position_ms = duration, position
+            self.duration_changed.emit(duration)
+            self.position_changed.emit(position)
+        else:
+            self._set_duration(duration)
+            self._set_position(position)
+
+    def _pump(self):
+        if self._state != "playing":
+            return
+        if self._sink.error() not in (QtAudio.Error.NoError, QtAudio.Error.UnderrunError):
+            self._fail("Thiết bị âm thanh đã ngừng hoạt động.")
+            return
+        self._preload_next()
+        current = self._current
+        self._prepare_gain(current)
+        if self._next is not None:
+            self._prepare_gain(self._next)
+        # Keep queued audio short so controls stay responsive.
+        for _ in range(4):
+            free = self._sink.bytesFree()
+            if self._pending:
+                written = self._output.write(self._pending[:free]) if free else 0
+                if written < 0:
+                    self._fail("Không ghi được dữ liệu âm thanh.")
+                    return
+                self._pending = self._pending[written:]
+                if self._pending:
+                    break
+            if current.position == current.total_frames:
+                self._publish_progress()
+                self._finish()
+                if self._state != "playing" or self._current is current or self._current is None:
+                    return
+                current = self._current
+            frames = min(CHUNK_FRAMES, self._sink.bytesFree() // 4)
+            if not frames:
+                break
+            self._pending = self._render(frames)
+            if not self._pending:
+                break
+        self._publish_progress()

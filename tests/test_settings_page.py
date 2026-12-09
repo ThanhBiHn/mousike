@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
+from PySide6.QtWidgets import QCheckBox, QSpinBox  # noqa: E402
 
 from musicplayer.config import load_config  # noqa: E402
 from musicplayer.library import Library  # noqa: E402
@@ -265,3 +266,22 @@ def test_khong_nut_nao_tren_trang_gian_het_chieu_ngang(trang):
         trang.nut_sao_token,
     ):
         assert nut.width() < rong / 2, f"{nut.text()} rong {nut.width()}/{rong}"
+
+
+def test_cai_dat_am_thanh_luu_va_phat_tin_hieu(trang, library, qtbot):
+    controls = {box.accessibleName(): box for box in trang.findChildren(QSpinBox)}
+    with qtbot.waitSignal(trang.da_doi_am_thanh) as changed:
+        controls["Chuyển bài mượt (Crossfade)"].setValue(4)
+    assert changed.args[0]["audio_crossfade_sec"] == 4
+
+    adaptive = next(box for box in trang.findChildren(QCheckBox) if box.text() == "Crossfade thích ứng")
+    assert adaptive.isEnabled() and adaptive.isChecked()
+    with qtbot.waitSignal(trang.da_doi_am_thanh):
+        adaptive.setChecked(False)
+    assert load_config(library.paths)["audio_adaptive_crossfade"] is False
+
+    with qtbot.waitSignal(trang.da_doi_am_thanh):
+        controls["Equalizer 1 kHz (dB)"].setValue(6)
+    config = load_config(library.paths)
+    assert config["audio_crossfade_sec"] == 4
+    assert config["audio_eq_db"][5] == 6

@@ -1,14 +1,15 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
+from musicplayer.config import load_config  # noqa: E402
 from musicplayer.library import Library  # noqa: E402
 from musicplayer.paths import resolve_paths  # noqa: E402
+from musicplayer.player import Player  # noqa: E402
 
 
 def main() -> int:
@@ -28,15 +29,14 @@ def main() -> int:
         return 1
 
     app = QApplication(sys.argv)
-    player = QMediaPlayer()
-    audio = QAudioOutput()
-    player.setAudioOutput(audio)
-    audio.setVolume(0.5)
+    player = Player()
+    player.configure_audio(load_config(paths))
+    player.set_volume(70)
 
     ket_qua = {"loi": None, "thoi_luong": 0, "vi_tri_cuoi": 0}
 
-    def bao_loi(err, chuoi):
-        ket_qua["loi"] = f"{err}: {chuoi}"
+    def bao_loi(chuoi):
+        ket_qua["loi"] = chuoi
 
     def bao_thoi_luong(ms):
         ket_qua["thoi_luong"] = ms
@@ -44,15 +44,14 @@ def main() -> int:
     def bao_vi_tri(ms):
         # Ghi lai vi tri LON NHAT tung thay, khong phai vi tri cuoi cung.
         # Ly do: player.stop() dat lai vi tri ve 0 va phat luon
-        # positionChanged(0), se ghi de mat ket qua da do duoc.
+        # position_changed(0), se ghi de mat ket qua da do duoc.
         ket_qua["vi_tri_cuoi"] = max(ket_qua["vi_tri_cuoi"], ms)
 
-    player.errorOccurred.connect(bao_loi)
-    player.durationChanged.connect(bao_thoi_luong)
-    player.positionChanged.connect(bao_vi_tri)
+    player.error.connect(bao_loi)
+    player.duration_changed.connect(bao_thoi_luong)
+    player.position_changed.connect(bao_vi_tri)
 
-    player.setSource(QUrl.fromLocalFile(str(file_path)))
-    player.play()
+    player.play(file_path)
     print("\nDang phat 5 giay, nghe thu bang tai...")
 
     QTimer.singleShot(5000, app.quit)

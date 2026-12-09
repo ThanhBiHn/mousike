@@ -27,7 +27,7 @@ from typing import Callable
 
 from musicplayer import PHIEN_BAN
 
-REPO_MAC_DINH = "hungntv210/mousike"
+REPO_MAC_DINH = "ThanhBiHn/mousike"
 _RE_SO = re.compile(r"\d+")
 
 

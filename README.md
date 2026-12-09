@@ -180,8 +180,20 @@ ngược kiểu "Tên bài - Nghệ sĩ"; app so với tên kênh để đoán. 
 `scripts/sua_metadata.py` — nó hỏi lại YouTube và sửa (chạy không có cờ để xem trước,
 thêm `--that` để sửa thật).
 
-**Không có equalizer,** và sẽ không có chừng nào còn dùng `QMediaPlayer`. Muốn có thì
-phải thay tầng âm thanh — lớp vỏ `Player` mỏng chính là chỗ để thay.
+**Âm thanh.** Vào **Cài đặt → Âm thanh** để chỉnh Equalizer 10 băng tần
+(±12 dB), bật Gapless hoặc đặt Crossfade từ 0 đến 10 giây. Gapless được bật
+mặc định và nối PCM từ bài kế tiếp khi tệp đã nạp sẵn. Crossfade mặc định
+tắt. Với bài ngắn, app rút ngắn phần chồng tiếng xuống tối đa nửa bài.
+**Crossfade thích ứng** tự điều chỉnh đường cong trộn theo độ tương quan giữa
+hai tín hiệu để giảm hụt âm lượng và giữ mức đỉnh trong đoạn chồng tiếng.
+Chế độ này chạy ngay trên máy và mặc định có hiệu lực khi thời lượng Crossfade
+lớn hơn 0. Tắt công tắc để dùng đường cong tuyến tính.
+
+ReplayGain mặc định tắt. Khi bật, app đọc gain theo từng bài hoặc đo trong
+nền nếu tệp chưa có thẻ, kể cả nhạc tải từ YouTube. Kết quả đo được lưu trong
+phiên chạy và có thể được áp dụng sau khi bài đã bắt đầu. App phát qua một
+luồng PCM stereo 48 kHz, dùng FFmpeg và ffprobe đi kèm bản đóng gói. Khi chạy
+từ mã nguồn, đặt hai công cụ trong thư mục `ffmpeg/` hoặc trên `PATH`.
 
 ---
 

@@ -683,6 +683,8 @@ class MainWindow(QMainWindow):
         self.trang_tim.yeu_cau_mo_cai_dat.connect(lambda: self.doi_muc("cai_dat"))
 
         self.trang_cai_dat = SettingsPage(library)
+        if hasattr(playback.player, "configure_audio"):
+            self.trang_cai_dat.da_doi_am_thanh.connect(playback.player.configure_audio)
         self.trang_cai_dat.dat_nguon_chan(
             dang_phat=lambda: self.playback.player.state == "playing",
             dang_tai=self._con_bai_dang_tai,
@@ -785,6 +787,7 @@ class MainWindow(QMainWindow):
         self.hen_gio.doi_am_luong_tam.connect(self.playback.player.set_volume)
         self.hen_gio.het_gio.connect(self._on_hen_gio_het)
         self.playback.player.track_finished.connect(self.hen_gio.bao_het_bai)
+        self.playback.preload_blocked = lambda: self.hen_gio.che_do_het_bai
 
         goc = QVBoxLayout()
         goc.setContentsMargins(0, 0, 0, 0)
@@ -798,6 +801,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.nen_toan_cua_so)
 
         self.toast = ThanhThongBao(self)
+        if hasattr(playback.player, "error"):
+            playback.player.error.connect(self.toast.hien)
 
         self.playback.track_changed.connect(self._on_doi_bai)
         self.playback.state_changed.connect(self._on_doi_trang_thai)

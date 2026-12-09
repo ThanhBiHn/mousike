@@ -5,6 +5,11 @@ from musicplayer.paths import AppPaths
 
 DEFAULTS = {
     "youtube_api_key": "",
+    "audio_eq_db": [0] * 10,
+    "audio_gapless": True,
+    "audio_crossfade_sec": 0,
+    "audio_adaptive_crossfade": True,
+    "audio_replaygain": False,
     "filter_search_results": True,
     "player_clients": ["default", "web_safari", "tv", "web_embedded"],
     # yt-dlp da bo ho tro trich xuat YouTube khi khong co JS runtime, va mac dinh

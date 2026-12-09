@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -25,6 +27,7 @@ from musicplayer.app_update import (
     khoi_chay_cap_nhat_windows,
     kiem_tra_cap_nhat,
 )
+from musicplayer.audio_pcm import EQ_BANDS, MAX_CROSSFADE_SEC, audio_options
 from musicplayer.config import ghi_khoa, lay_token, load_config
 from musicplayer.library import Library
 from musicplayer.paths import thu_muc_app
@@ -104,6 +107,7 @@ class SettingsPage(QWidget):
     da_doi_thu_muc = Signal()
     da_don_thu_vien = Signal()
     da_doi_giao_dien = Signal()
+    da_doi_am_thanh = Signal(dict)
     yeu_cau_thoat_de_cap_nhat = Signal()
     tim_thay_cap_nhat = Signal(object)
 
@@ -145,6 +149,7 @@ class SettingsPage(QWidget):
 
         config = load_config(library.paths)
         self._nhom_giao_dien(config)
+        self._nhom_am_thanh(config)
         self._nhom_thu_vien(config)
         self._nhom_tai_nhac(config)
         self._nhom_tich_hop(config)
@@ -212,7 +217,66 @@ class SettingsPage(QWidget):
     def _ghi(self, khoa: str, gia_tri) -> None:
         if self._dang_nap:
             return
-        ghi_khoa(self.library.paths, khoa, gia_tri)
+        config = ghi_khoa(self.library.paths, khoa, gia_tri)
+        if khoa.startswith("audio_"):
+            self.da_doi_am_thanh.emit(config)
+
+    def _nhom_am_thanh(self, config: dict) -> None:
+        gains, gapless, fade, replaygain, adaptive_fade = audio_options(config)
+        trong = self._the("Âm thanh")
+        self._cong_tac(trong, "Phát liền mạch (Gapless)", "audio_gapless", gapless)
+        self._cong_tac(
+            trong, "Chuẩn hóa âm lượng (ReplayGain)", "audio_replaygain", replaygain,
+            "Tự đo âm lượng trong nền khi tệp chưa có thông tin ReplayGain.",
+        )
+
+        form = QFormLayout()
+        crossfade = QSpinBox()
+        crossfade.setAccessibleName("Chuyển bài mượt (Crossfade)")
+        crossfade.setRange(0, MAX_CROSSFADE_SEC)
+        crossfade.setSpecialValueText("Tắt")
+        crossfade.setSuffix(" giây")
+        crossfade.setValue(fade)
+        crossfade.valueChanged.connect(lambda value: self._ghi("audio_crossfade_sec", value))
+        form.addRow("Chuyển bài mượt (Crossfade)", crossfade)
+        trong.addLayout(form)
+
+        adaptive = self._cong_tac(
+            trong, "Crossfade thích ứng", "audio_adaptive_crossfade", adaptive_fade,
+            "Giảm hụt âm lượng giữa hai bài bằng cách phân tích tín hiệu trên máy.",
+        )
+        adaptive.setEnabled(fade > 0)
+        crossfade.valueChanged.connect(lambda seconds: adaptive.setEnabled(seconds > 0))
+
+        trong.addWidget(QLabel("Equalizer"))
+        bands = QHBoxLayout()
+        controls = []
+        for frequency, gain in zip(EQ_BANDS, gains):
+            column = QVBoxLayout()
+            label = f"{frequency / 1000:g} kHz" if frequency >= 1000 else f"{frequency} Hz"
+            control = QSpinBox()
+            control.setAccessibleName(f"Equalizer {label} (dB)")
+            control.setRange(-12, 12)
+            control.setValue(gain)
+            control.valueChanged.connect(lambda _: self._ghi(
+                "audio_eq_db", [band.value() for band in controls],
+            ))
+            controls.append(control)
+            column.addWidget(QLabel(label))
+            column.addWidget(control)
+            bands.addLayout(column)
+        trong.addLayout(bands)
+        reset = self._nut("Đặt lại Equalizer")
+
+        def reset_eq():
+            for control in controls:
+                blocked = control.blockSignals(True)
+                control.setValue(0)
+                control.blockSignals(blocked)
+            self._ghi("audio_eq_db", [0] * len(controls))
+
+        reset.clicked.connect(reset_eq)
+        trong.addWidget(reset)
 
     def _nhom_giao_dien(self, config: dict) -> None:
         trong = self._the("Giao diện")

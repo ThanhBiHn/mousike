@@ -141,6 +141,8 @@ def command_play(library: Library, query: str | None) -> int:
 
     app = QApplication.instance() or QApplication([])
     playback = Playback(library, Player(), Queue(tracks))
+    playback.player.configure_audio(load_config(library.paths))
+    playback.player.error.connect(lambda message: print(f"\n{message}", file=sys.stderr))
     playback.restore_state()
 
     print(
@@ -183,7 +185,7 @@ def command_play(library: Library, query: str | None) -> int:
 
     # Doc phim bang QTimer ngay trong vong lap su kien Qt. Khong dung luong
     # rieng, khong them phu thuoc. Goi input() hay cach doc phim chan se lam
-    # QMediaPlayer dung hinh vi no can vong lap su kien de chay.
+    # gian doan phat am thanh vi vong lap Qt khong chay.
     dong_ho_phim = QTimer()
     dong_ho_phim.timeout.connect(xu_ly_phim)
     dong_ho_phim.start(50)
@@ -198,6 +200,7 @@ def command_play(library: Library, query: str | None) -> int:
 
     app.exec()
     playback.save_state()
+    playback.player.stop()
     return 0
 
 
@@ -251,6 +254,7 @@ def command_gui(library: Library, config: dict) -> int:
     )
     playback.restore_state()
 
+    playback.player.configure_audio(config)
     cua_so = MainWindow(library, playback)
     cua_so.dat_config(config, library.paths)
     cua_so.khoi_phuc_hinh_hoc_da_luu()
@@ -284,6 +288,7 @@ def command_gui(library: Library, config: dict) -> int:
         ytdlp_update_xong.set()
         dong_ho_luu.stop()
         playback.save_state()
+        playback.player.stop()
         cua_so.trang_tim.dung()
         if tai_ve is not None:
             tai_ve.dung()
