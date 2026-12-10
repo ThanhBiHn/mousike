@@ -279,3 +279,19 @@ def test_playlist_ket_qua_hien_len_danh_sach(qtbot, library):
     d._on_co_ket_qua([SearchResult("p1", "Bai playlist", "Kenh", 100, 5)])
     assert d._model.rowCount() == 1
     d.close()
+
+
+def test_worker_reads_updated_source_without_restarting():
+    from musicplayer.ui.search_page import YouTubeWorker
+
+    source = SourceGia(loi=RuntimeError("old key"))
+    worker = YouTubeWorker(lambda: source)
+    failures, results = [], []
+    worker.that_bai.connect(lambda *args: failures.append(args))
+    worker.ket_qua_tim.connect(results.append)
+    worker.tim("bai")
+    assert failures
+
+    source = SourceGia()
+    worker.tim("bai")
+    assert results

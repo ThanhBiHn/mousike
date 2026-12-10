@@ -190,6 +190,11 @@ hai tín hiệu để giảm hụt âm lượng và giữ mức đỉnh trong đ
 Chế độ này chạy ngay trên máy và mặc định có hiệu lực khi thời lượng Crossfade
 lớn hơn 0. Tắt công tắc để dùng đường cong tuyến tính.
 
+Bật **Căn nhịp khi chuyển bài** để tự động căn phách giữa cuối bài trước và đầu
+bài sau, đồng thời chuyển dải bass giữa hai bài trong đoạn chồng tiếng. App phân
+tích PCM trên máy. Khi tín hiệu nhịp thiếu rõ ràng hoặc tempo lệch nhiều, app
+dùng chế độ Crossfade đã chọn. Nút **Bài sau** vẫn dùng chuyển âm thông thường.
+
 ReplayGain mặc định tắt. Khi bật, app đọc gain theo từng bài hoặc đo trong
 nền nếu tệp chưa có thẻ, kể cả nhạc tải từ YouTube. Kết quả đo được lưu trong
 phiên chạy và có thể được áp dụng sau khi bài đã bắt đầu. App phát qua một

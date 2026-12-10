@@ -156,3 +156,22 @@ def test_bo_qua_video_bi_xoa(fake_ydl):
 def test_playlist_rong(fake_ydl):
     fake_ydl.info = {}
     assert _nguon().list_playlist(f"https://www.youtube.com/playlist?list={PL}") == []
+
+
+def test_public_playlist_does_not_open_chrome_even_when_opted_in(fake_ydl):
+    fake_ydl.info = {"entries": [{"id": "aaaaaaaaaaa"}]}
+    url = f"https://www.youtube.com/playlist?list={PL}"
+    assert _nguon().list_playlist(url, cookies_from_browser=True)
+    assert "cookiesfrombrowser" not in fake_ydl.lan_goi[0]
+
+
+def test_private_playlist_uses_chrome_only_after_auth_error(fake_ydl, monkeypatch):
+    def extract_info(self, url, download):
+        if len(fake_ydl.lan_goi) == 1:
+            raise youtube_source.yt_dlp.utils.DownloadError("This playlist is private")
+        return {"entries": [{"id": "aaaaaaaaaaa"}]}
+
+    monkeypatch.setattr(fake_ydl, "extract_info", extract_info)
+    url = f"https://www.youtube.com/playlist?list={PL}"
+    assert _nguon().list_playlist(url, cookies_from_browser=True)
+    assert fake_ydl.lan_goi[1]["cookiesfrombrowser"] == ("chrome",)

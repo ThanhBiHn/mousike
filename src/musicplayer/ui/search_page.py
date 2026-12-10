@@ -74,12 +74,10 @@ class YouTubeWorker(QObject):
         # duoc khi khong co mang - da xay ra that, ca bo test dung 94 giay roi
         # do hang loat voi google.auth.exceptions.
         self._tao_source = source if callable(source) else (lambda: source)
-        self.source = None if callable(source) else source
 
     def _lay_source(self):
-        if self.source is None:
-            self.source = self._tao_source()
-        return self.source
+        # Doc lai cau hinh moi khi nguoi dung thay khoa trong luc app dang mo.
+        return self._tao_source()
 
     @Slot(str)
     def tim(self, query: str) -> None:
@@ -461,14 +459,14 @@ class SearchPage(QWidget):
         self.da_xep_hang.emit()
 
     def _on_that_bai(self, ma_loi: str, thong_bao: str) -> None:
-        thieu_key = "api" in thong_bao.lower() or "key" in thong_bao.lower()
-        if thieu_key:
-            huong_dan = "Chưa có hoặc sai khoá YouTube API v3. Vào Cài đặt → Tải nhạc để điền khoá."
-            self.nhan_trang_thai.setText(huong_dan)
-            self.rong.dat_chu("Chưa cấu hình khoá tìm kiếm", huong_dan)
+        if ma_loi == "playlist_that_bai":
+            tieu_de = "Không mở được danh sách phát"
+            if "cookie" in thong_bao.lower():
+                thong_bao = "Không đọc được phiên Chrome. Đóng Chrome hoàn toàn rồi thử lại nếu đây là playlist riêng tư."
         else:
-            self.nhan_trang_thai.setText(f"Thất bại [{ma_loi}]: {thong_bao[:120]}")
-            self.rong.dat_chu("Tìm thất bại", thong_bao[:120])
+            tieu_de = "Tìm kiếm thất bại"
+        self.nhan_trang_thai.setText(tieu_de)
+        self.rong.dat_chu(tieu_de, thong_bao[:240])
         self.chong.setCurrentWidget(self.rong)
 
     def dat_xep_hang(self, xep_hang, xep_hang_nhieu=None) -> None:

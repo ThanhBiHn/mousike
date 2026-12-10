@@ -287,3 +287,23 @@ def test_cai_dat_am_thanh_luu_va_phat_tin_hieu(trang, library, qtbot):
     config = load_config(library.paths)
     assert config["audio_crossfade_sec"] == 4
     assert config["audio_eq_db"][5] == 6
+
+
+def test_beatmatch_requires_crossfade_and_preserves_preference(trang, library, qtbot):
+    crossfade = next(
+        control for control in trang.findChildren(QSpinBox)
+        if control.accessibleName() == "Chuyển bài mượt (Crossfade)"
+    )
+    beatmatch = next(
+        control for control in trang.findChildren(QCheckBox)
+        if control.text() == "Căn nhịp khi chuyển bài"
+    )
+    assert beatmatch.isEnabled() and not beatmatch.isChecked()
+    with qtbot.waitSignal(trang.da_doi_am_thanh) as changed:
+        beatmatch.setChecked(True)
+    assert changed.args[0]["audio_beatmatch_crossfade"] is True
+    crossfade.setValue(0)
+    assert not beatmatch.isEnabled()
+    assert load_config(library.paths)["audio_beatmatch_crossfade"] is True
+    crossfade.setValue(3)
+    assert beatmatch.isEnabled() and beatmatch.isChecked()

@@ -11,6 +11,7 @@ DEFAULTS = {
     "audio_gapless": True,
     "audio_crossfade_sec": DEFAULT_CROSSFADE_SEC,
     "audio_adaptive_crossfade": True,
+    "audio_beatmatch_crossfade": False,
     "audio_replaygain": False,
     "filter_search_results": True,
     "player_clients": ["default", "web_safari", "tv", "web_embedded"],

@@ -9,11 +9,13 @@ from musicplayer.audio_pcm import (
     CHUNK_FRAMES,
     SAMPLE_RATE,
     AdaptiveCrossfade,
+    BeatAlignedCrossfade,
     DecodedTrack,
     Equalizer,
     audio_options,
     executable,
 )
+from musicplayer.beatmatch import plan_beat_transition
 
 
 class Player(QObject):
@@ -58,6 +60,7 @@ class Player(QObject):
     def configure_audio(self, config: dict) -> None:
         gains, self._gapless, fade, self._replaygain, self._adaptive_fade = audio_options(config)
         self._crossfade_frames = fade * SAMPLE_RATE
+        self._beatmatch = config.get("audio_beatmatch_crossfade", False) is True
         if gains != self._eq_gains:
             self._equalizer = Equalizer(gains)
             self._eq_gains = gains
@@ -274,11 +277,18 @@ class Player(QObject):
                 if next_frames is None:
                     next_frames = round(upcoming.duration_ms * SAMPLE_RATE / (1000 * upcoming.rate))
                 fade = min(self._crossfade_frames, current.total_frames // 2, next_frames // 2)
+                plan = self._beat_transition(current, upcoming, fade, remaining)
+                if plan is not None:
+                    fade = plan.frames
                 if remaining > fade:
                     count = min(count, remaining - fade)
                 elif fade and upcoming.available() >= remaining:
                     self._fade_frames = remaining
-                    self._fade_mixer = AdaptiveCrossfade() if self._adaptive_fade else None
+                    if plan is not None:
+                        upcoming.take(plan.incoming_offset)
+                        self._fade_mixer = BeatAlignedCrossfade(remaining, plan.beat_frames, self._adaptive_fade)
+                    else:
+                        self._fade_mixer = AdaptiveCrossfade() if self._adaptive_fade else None
             if self._fade_frames:
                 count = min(count, remaining)
 
@@ -304,6 +314,20 @@ class Player(QObject):
             self._fade_done += len(pcm)
         pcm = self._equalizer.process(pcm) * self._volume
         return np.clip(pcm * 32768, -32768, 32767).astype("<i2").tobytes()
+
+    def _beat_transition(self, current, upcoming, fade, remaining):
+        if not self._beatmatch or not fade or remaining > fade + CHUNK_FRAMES:
+            return None
+        if current.rate != 1 or upcoming.rate != 1:
+            return None
+        tail, head = current.beat_grids.get("tail"), upcoming.beat_grids.get("head")
+        if tail is None or head is None:
+            return None
+        end = current.start_ms / 1000 + current.total_frames / SAMPLE_RATE
+        plan = plan_beat_transition(tail, head, end, fade, SAMPLE_RATE)
+        if plan is None or remaining < plan.frames or upcoming.available() < plan.frames + plan.incoming_offset:
+            return None
+        return plan
 
     @staticmethod
     def _mix_fade(outgoing, incoming, done, frames, mixer):
@@ -362,6 +386,9 @@ class Player(QObject):
         self._prepare_gain(current)
         if self._next is not None:
             self._prepare_gain(self._next)
+            if self._beatmatch and self._crossfade_frames:
+                current.analyze_beats("tail")
+                self._next.analyze_beats("head")
         # Keep queued audio short so controls stay responsive.
         for _ in range(4):
             free = self._sink.bytesFree()

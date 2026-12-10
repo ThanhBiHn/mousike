@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 from dataclasses import dataclass
@@ -39,6 +40,8 @@ MAX_DURATION_SEC = 900
 MAX_DANH_SACH = 200
 
 _ERROR_PATTERNS = [
+    ("proxy_error", re.compile(r"(?i)unable to connect to proxy|tunnel connection failed")),
+    ("ffmpeg_missing", re.compile(r"(?i)ffmpeg (?:not found|is not installed)|ffprobe and ffmpeg not found")),
     ("rate_limited", re.compile(r"(?i)429|too many requests")),
     ("bot_check", re.compile(r"(?i)not a bot|sign in to confirm")),
     ("age_restricted", re.compile(r"(?i)age.restricted|age.gate")),
@@ -48,7 +51,7 @@ _ERROR_PATTERNS = [
 ]
 
 # Loi khong the cuu bang cach doi client, thu tiep chi ton thoi gian.
-FATAL_ERRORS = {"age_restricted", "region_blocked", "drm"}
+FATAL_ERRORS = {"age_restricted", "region_blocked", "drm", "proxy_error", "ffmpeg_missing"}
 
 DEFAULT_JS_RUNTIMES = ("node", "deno", "bun")
 
@@ -60,6 +63,33 @@ class SearchResult:
     channel: str
     duration_sec: int
     view_count: int
+
+
+class SearchFailed(Exception):
+    """A user-facing API error that never contains the request URL or key."""
+
+
+def _api_error_message(error) -> str:
+    try:
+        body = json.loads(error.content).get("error", {})
+        reasons = {item.get("reason") for item in body.get("errors", []) + body.get("details", [])}
+    except (ValueError, TypeError, AttributeError):
+        reasons = set()
+    quota_reasons = {
+        "quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded",
+        "RESOURCE_EXHAUSTED", "QUOTA_EXCEEDED", "RATE_LIMIT_EXCEEDED",
+    }
+    if reasons & quota_reasons or error.status_code == 429:
+        return "YouTube Data API đã hết hạn mức. Kiểm tra Quotas trong Google Cloud Console."
+    if reasons & {"accessNotConfigured", "SERVICE_DISABLED"}:
+        return "Hãy bật YouTube Data API v3 trong dự án Google Cloud chứa khóa."
+    if reasons & {"keyInvalid", "API_KEY_INVALID", "API_KEY_EXPIRED"}:
+        return "Google từ chối khóa YouTube Data API. Kiểm tra khóa trong Cài đặt → Tải nhạc."
+    if error.status_code in (401, 403) or any(
+        reason and reason.startswith("API_KEY_") for reason in reasons
+    ):
+        return "Google từ chối quyền tìm kiếm. Kiểm tra giới hạn API và ứng dụng của khóa trong Google Cloud Console."
+    return f"YouTube Data API trả lỗi HTTP {error.status_code} khi tìm kiếm."
 
 
 class DownloadFailed(Exception):
@@ -172,7 +202,7 @@ class YouTubeSource:
         js_runtimes: list[str] | None = None,
         deno_path: Path | None = None,
     ):
-        self.api_key = api_key
+        self.api_key = api_key.strip()
         self.ffmpeg_dir = ffmpeg_dir
         self.js_runtimes = js_runtimes
         self.deno_path = deno_path
@@ -187,6 +217,16 @@ class YouTubeSource:
         return self._youtube_client
 
     def search(self, query: str, limit: int = 8) -> list[SearchResult]:
+        from googleapiclient.errors import HttpError
+
+        if not self.api_key:
+            raise SearchFailed("Nhập khóa YouTube Data API v3 trong Cài đặt → Tải nhạc để tìm theo tên.")
+        try:
+            return self._search_videos(query, limit)
+        except HttpError as error:
+            raise SearchFailed(_api_error_message(error)) from None
+
+    def _search_videos(self, query: str, limit: int) -> list[SearchResult]:
         found = (
             self._youtube.search()
             .list(q=query, part="id", type="video", maxResults=limit)
@@ -218,8 +258,17 @@ class YouTubeSource:
     ) -> list[SearchResult]:
         # Nhan URL da dung dang (xem url_parse.url_danh_sach_tu_text), khong tu
         # ghep: mix RD... chi mo duoc qua link watch.
-        with _lay_yt_dlp().YoutubeDL(build_flat_opts(cookies_from_browser)) as ydl:
-            info = ydl.extract_info(url, download=False)
+        yt_dlp = _lay_yt_dlp()
+        try:
+            with yt_dlp.YoutubeDL(build_flat_opts()) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except yt_dlp.utils.DownloadError as error:
+            message = str(error)
+            needs_login = re.search(r"private|sign in|login|log in", message, re.IGNORECASE)
+            if not cookies_from_browser or not needs_login or classify_error(message) == "bot_check":
+                raise
+            with yt_dlp.YoutubeDL(build_flat_opts(cookies_from_browser=True)) as ydl:
+                info = ydl.extract_info(url, download=False)
         results = []
         da_thay = set()
         for entry in info.get("entries") or []:
@@ -285,7 +334,13 @@ class YouTubeSource:
                 info = ydl.extract_info(url_tai, download=True)
         except Exception as exc:
             self._don_staging(staging, tmp_goc)
-            raise DownloadFailed(ma_luu, classify_error(str(exc)), str(exc)) from exc
+            message = str(exc)
+            code = classify_error(message)
+            if code == "proxy_error":
+                message = "Không kết nối được YouTube qua proxy. Kiểm tra cấu hình proxy hoặc mạng."
+            elif code == "ffmpeg_missing":
+                message = "Không tìm thấy FFmpeg hoặc ffprobe để lưu âm thanh."
+            raise DownloadFailed(ma_luu, code, message) from exc
 
         audio = next(staging.glob(f"{ma_luu}.m4a"), None) or next(
             staging.glob("*.m4a"), None

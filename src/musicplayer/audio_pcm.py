@@ -11,8 +11,9 @@ from queue import Empty, Full, Queue
 from threading import Event, Lock, Thread
 
 import numpy as np
-from scipy.signal import sosfilt
+from scipy.signal import butter, sosfilt
 
+from musicplayer.beatmatch import ANALYSIS_RATE, ANALYSIS_SECONDS, BeatGrid, detect_beat_grid
 from musicplayer.config import DEFAULT_CROSSFADE_SEC
 from musicplayer.paths import duong_ffmpeg
 
@@ -84,6 +85,7 @@ class DecodedTrack:
         self.gain = None
         self.analysis_started = False
         self.analysis_done = False
+        self.beat_grids: dict[str, BeatGrid | None] = {}
         self.total_frames: int | None = None
         self._produced_frames = 0
         self.failed = False
@@ -219,6 +221,37 @@ class DecodedTrack:
             return self._pending
         return parts[0] if len(parts) == 1 else np.concatenate(parts)
 
+    def analyze_beats(self, edge: str):
+        if self.rate != 1 or not self.metadata_ready or edge in self.beat_grids:
+            return
+        if edge == "tail" and not self.duration_ms:
+            return
+        self.beat_grids[edge] = None
+        Thread(target=self._analyze_beats, args=(edge,), daemon=True).start()
+
+    def _analyze_beats(self, edge: str):
+        start = max(0, self.duration_ms / 1000 - ANALYSIS_SECONDS) if edge == "tail" else 0
+        try:
+            process = self._spawn([
+                self._ffmpeg, "-nostdin", "-v", "error", "-threads", "1",
+                "-ss", f"{start:.3f}", "-i", str(self.path), "-map", "0:a:0",
+                "-t", str(ANALYSIS_SECONDS), "-ac", "1", "-ar", str(ANALYSIS_RATE),
+                "-f", "f32le", "pipe:1",
+            ])
+            try:
+                try:
+                    raw, _ = process.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.communicate()
+                    return
+                if process.returncode == 0 and not self._cancelled.is_set():
+                    self.beat_grids[edge] = detect_beat_grid(np.frombuffer(raw, dtype="<f4"), start)
+            finally:
+                self._done(process)
+        except (OSError, ValueError):
+            return
+
     def analyze_gain(self):
         if self.analysis_started:
             return
@@ -289,6 +322,32 @@ class AdaptiveCrossfade:
         extra_peak = np.max(np.abs(extra), axis=1)
         headroom = np.maximum(0, 1 - peak) / np.maximum(extra_peak, 1e-12)
         return linear + extra * np.minimum(blend, headroom)[:, None]
+
+
+class BeatAlignedCrossfade:
+    """Crossfade highs while exchanging bass near the beat at the midpoint."""
+
+    def __init__(self, frames: int, beat_frames: float, adaptive: bool):
+        self._high_mixer = AdaptiveCrossfade() if adaptive else None
+        self._lowpass = butter(2, 150, fs=SAMPLE_RATE, output="sos")
+        self._out_state = np.zeros((len(self._lowpass), 2, 2))
+        self._in_state = np.zeros_like(self._out_state)
+        midpoint = round(frames / (2 * beat_frames)) * beat_frames
+        self._bass_center = min(0.7, max(0.3, midpoint / frames))
+        self._bass_width = min(0.26, 0.45 * beat_frames / frames)
+
+    def mix(self, outgoing: np.ndarray, incoming: np.ndarray, progress: np.ndarray) -> np.ndarray:
+        out_low, self._out_state = sosfilt(self._lowpass, outgoing, axis=0, zi=self._out_state)
+        in_low, self._in_state = sosfilt(self._lowpass, incoming, axis=0, zi=self._in_state)
+        out_high, in_high = outgoing - out_low, incoming - in_low
+        weight = progress[:, None]
+        if self._high_mixer is None:
+            high = out_high * (1 - weight) + in_high * weight
+        else:
+            high = self._high_mixer.mix(out_high, in_high, progress)
+        bass = np.clip((weight - self._bass_center) / self._bass_width + 0.5, 0, 1)
+        bass = bass * bass * (3 - 2 * bass)
+        return high + out_low * (1 - bass) + in_low * bass
 
 
 class Equalizer:

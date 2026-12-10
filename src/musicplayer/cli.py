@@ -15,6 +15,7 @@ from musicplayer.paths import (
 from musicplayer.youtube_source import (
     DownloadFailed,
     SearchResult,
+    SearchFailed,
     YouTubeSource,
     filter_results,
 )
@@ -59,7 +60,11 @@ def format_status_line(playback) -> str:
 
 
 def command_add(source: YouTubeSource, library: Library, config: dict, query: str) -> int:
-    results = filter_results(source.search(query), config["filter_search_results"])
+    try:
+        results = filter_results(source.search(query), config["filter_search_results"])
+    except SearchFailed as error:
+        print(error)
+        return 1
     if not results:
         print("Khong tim thay ket qua nao.")
         return 1

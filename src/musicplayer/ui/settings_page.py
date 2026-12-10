@@ -251,6 +251,13 @@ class SettingsPage(QWidget):
         )
         adaptive.setEnabled(fade > 0)
         crossfade.valueChanged.connect(lambda seconds: adaptive.setEnabled(seconds > 0))
+        beatmatch = self._cong_tac(
+            trong, "Căn nhịp khi chuyển bài", "audio_beatmatch_crossfade",
+            config.get("audio_beatmatch_crossfade", False) is True,
+            "Khi tự chuyển bài, app căn phách và chuyển dần tiếng bass nếu hai bài có nhịp tương thích.",
+        )
+        beatmatch.setEnabled(fade > 0)
+        crossfade.valueChanged.connect(lambda seconds: beatmatch.setEnabled(seconds > 0))
 
         trong.addWidget(QLabel("Equalizer"))
         bands = QHBoxLayout()
@@ -447,7 +454,10 @@ class SettingsPage(QWidget):
         hang.addWidget(self.nut_hien_khoa)
         trong.addLayout(hang)
 
-        ghi_chu = QLabel("Lấy ở console.cloud.google.com, bật YouTube Data API v3.")
+        ghi_chu = QLabel(
+            "Khóa YouTube Data API v3 dùng để tìm theo tên. "
+            "Bạn cũng có thể dán link video công khai trực tiếp vào ô tìm kiếm."
+        )
         ghi_chu.setObjectName("chu_mo")
         ghi_chu.setWordWrap(True)
         trong.addWidget(ghi_chu)

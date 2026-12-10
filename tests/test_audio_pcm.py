@@ -9,6 +9,7 @@ from musicplayer.audio_pcm import (
     EQ_BANDS,
     SAMPLE_RATE,
     AdaptiveCrossfade,
+    BeatAlignedCrossfade,
     DecodedTrack,
     Equalizer,
     executable,
@@ -191,3 +192,88 @@ def test_adaptive_crossfade_respects_endpoints_and_full_scale():
     assert mixed[0] == pytest.approx(outgoing[0])
     assert mixed[-1] == pytest.approx(incoming[-1])
     assert np.max(np.abs(mixed)) <= 1.0 + 1e-12
+
+
+
+def _rhythmic_wave(path, seconds, phase, period, channel):
+    pcm = np.zeros((round(seconds * SAMPLE_RATE), 2), dtype="<i2")
+    time = np.arange(SAMPLE_RATE // 25) / SAMPLE_RATE
+    click = (12000 * np.sin(2 * np.pi * 420 * time) * np.exp(-95 * time)).astype("<i2")
+    for onset in np.arange(phase, seconds - 0.04, period):
+        sample = round(onset * SAMPLE_RATE)
+        pcm[sample:sample + len(click), channel] = click
+    with wave.open(str(path), "wb") as output:
+        output.setparams((2, 2, SAMPLE_RATE, 0, "NONE", ""))
+        output.writeframes(pcm.tobytes())
+    return path
+
+
+@pytest.mark.parametrize(("incoming_period", "should_match"), [(0.5, True), (0.58, False)])
+def test_beat_crossfade_aligns_offset_clicks_or_falls_back(
+    qtbot, tmp_path, monkeypatch, incoming_period, should_match,
+):
+    if not executable("ffmpeg") or not executable("ffprobe"):
+        pytest.skip("FFmpeg and ffprobe are required")
+    first = _rhythmic_wave(tmp_path / "first.wav", 9, 0.17, 0.5, 0)
+    second = _rhythmic_wave(tmp_path / "second.wav", 9, 0.38, incoming_period, 1)
+    player = Player()
+    device = _MemoryOutput()
+
+    def open_output():
+        player._sink = player._output = device
+        return True
+
+    monkeypatch.setattr(player, "_open_output", open_output)
+    player.configure_audio({"audio_crossfade_sec": 3, "audio_beatmatch_crossfade": True})
+    player.set_volume(100)
+    next_path = second
+    player.set_next_source(lambda: next_path)
+
+    def finished():
+        nonlocal next_path
+        if next_path is not None:
+            player.play(next_path)
+            next_path = None
+
+    player.track_finished.connect(finished)
+
+    try:
+        player.play(first)
+        player._timer.stop()
+        player._preload_next()
+        current, upcoming = player._current, player._next
+        qtbot.waitUntil(
+            lambda: current.total_frames is not None and upcoming.total_frames is not None,
+            timeout=5000,
+        )
+        player._pump()  # Starts analysis without waiting for subprocesses on the Qt thread.
+        qtbot.waitUntil(
+            lambda: current.beat_grids.get("tail") is not None and upcoming.beat_grids.get("head") is not None,
+            timeout=5000,
+        )
+
+        beat_aligned = False
+        for _ in range(250):
+            player._pump()
+            beat_aligned |= isinstance(player._fade_mixer, BeatAlignedCrossfade)
+            if player.state == "stopped":
+                break
+
+        assert player.state == "stopped"
+        assert beat_aligned == should_match
+        assert device.resets == 0 and device.stops == 1
+        samples = np.frombuffer(device.data, dtype="<i2").reshape(-1, 2)
+        if should_match:
+            # Before alignment, the kicks are 210 ms apart. After alignment,
+            # both peak around the same sample midway through the transition.
+            anchor = round(7.67 * SAMPLE_RATE)
+            nearby = np.abs(samples[anchor - 2000:anchor + 2000])
+            left, right = np.argmax(nearby, axis=0)
+            assert nearby[left, 0] > 1000 and nearby[right, 1] > 1000
+            assert abs(left - right) < 0.020 * SAMPLE_RATE
+        else:
+            assert len(samples) == 15 * SAMPLE_RATE
+            # The ordinary fade still introduces the untouched 380 ms head.
+            assert not np.any(samples[:round(6.35 * SAMPLE_RATE), 1])
+    finally:
+        player.stop()
